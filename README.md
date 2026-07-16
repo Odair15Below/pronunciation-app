@@ -48,6 +48,28 @@ scripts/
 src/                 App entry (Vite)
 ```
 
+## Deploy (GitHub Pages)
+
+Pushing to `main` runs `.github/workflows/deploy.yml`, which builds with `base: /pronunciation-app/` and deploys the `dist` folder.
+
+1. In the GitHub repo: **Settings → Pages → Build and deployment → Source: GitHub Actions**
+2. After the workflow succeeds, open:  
+   [https://odair15below.github.io/pronunciation-app/](https://odair15below.github.io/pronunciation-app/)
+
+Local production build (without the Pages base path):
+
+```bash
+pnpm build
+pnpm preview
+```
+
+To preview the Pages base path locally:
+
+```bash
+# PowerShell
+$env:GITHUB_PAGES="true"; pnpm build; pnpm preview
+```
+
 ## Credits
 
 Per-phoneme video lessons are from [English Language Club](https://www.youtube.com/@EngLanguageClub) on YouTube. Practice audio is generated in-browser via the Web Speech API.
