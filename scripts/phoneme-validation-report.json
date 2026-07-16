@@ -1,0 +1,453 @@
+{
+  "generatedAt": "2026-07-16T04:39:18.816Z",
+  "method": "CMU Pronouncing Dictionary (ARPABET). A word passes if any listed pronunciation contains the mapped phoneme(s) for its IPA symbol. GA English; British-only distinctions (ɒ/ɑː, non-rhotic centring diphthongs) may false-flag.",
+  "summary": {
+    "totalWords": 1870,
+    "ok": 1870,
+    "mismatch": 0,
+    "missing": 0,
+    "unmapped": 0
+  },
+  "bySymbol": [
+    {
+      "symbol": "ɪ",
+      "keyword": "hit",
+      "total": 39,
+      "ok": 39,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "iː",
+      "keyword": "see",
+      "total": 31,
+      "ok": 31,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "ʊ",
+      "keyword": "put",
+      "total": 30,
+      "ok": 30,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "uː",
+      "keyword": "blue",
+      "total": 36,
+      "ok": 36,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "e",
+      "keyword": "met",
+      "total": 38,
+      "ok": 38,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "ə",
+      "keyword": "away",
+      "total": 49,
+      "ok": 49,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "ɜː",
+      "keyword": "turn",
+      "total": 38,
+      "ok": 38,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "ɔː",
+      "keyword": "call",
+      "total": 41,
+      "ok": 41,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "æ",
+      "keyword": "cat",
+      "total": 31,
+      "ok": 31,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "ʌ",
+      "keyword": "cup",
+      "total": 4,
+      "ok": 4,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "ɑː",
+      "keyword": "arm",
+      "total": 56,
+      "ok": 56,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "ɒ",
+      "keyword": "hot",
+      "total": 26,
+      "ok": 26,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "eə",
+      "keyword": "where",
+      "total": 18,
+      "ok": 18,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "aɪ",
+      "keyword": "five",
+      "total": 22,
+      "ok": 22,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "aʊ",
+      "keyword": "now",
+      "total": 19,
+      "ok": 19,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "ʊə",
+      "keyword": "pure",
+      "total": 19,
+      "ok": 19,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "ɔɪ",
+      "keyword": "boy",
+      "total": 18,
+      "ok": 18,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "oʊ",
+      "keyword": "go",
+      "total": 20,
+      "ok": 20,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "ɪə",
+      "keyword": "near",
+      "total": 18,
+      "ok": 18,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "eɪ",
+      "keyword": "say",
+      "total": 20,
+      "ok": 20,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "b",
+      "keyword": "bad",
+      "total": 30,
+      "ok": 30,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "d",
+      "keyword": "did",
+      "total": 42,
+      "ok": 42,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "f",
+      "keyword": "find",
+      "total": 58,
+      "ok": 58,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "g",
+      "keyword": "give",
+      "total": 57,
+      "ok": 57,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "h",
+      "keyword": "how",
+      "total": 38,
+      "ok": 38,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "j",
+      "keyword": "yes",
+      "total": 40,
+      "ok": 40,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "k",
+      "keyword": "cat",
+      "total": 125,
+      "ok": 125,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "l",
+      "keyword": "leg",
+      "total": 72,
+      "ok": 72,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "m",
+      "keyword": "man",
+      "total": 41,
+      "ok": 41,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "n",
+      "keyword": "no",
+      "total": 51,
+      "ok": 51,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "ŋ",
+      "keyword": "sing",
+      "total": 67,
+      "ok": 67,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "p",
+      "keyword": "pet",
+      "total": 24,
+      "ok": 24,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "r",
+      "keyword": "red",
+      "total": 48,
+      "ok": 48,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "s",
+      "keyword": "sun",
+      "total": 55,
+      "ok": 55,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "ʃ",
+      "keyword": "she",
+      "total": 73,
+      "ok": 73,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "t",
+      "keyword": "tea",
+      "total": 55,
+      "ok": 55,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "tʃ",
+      "keyword": "check",
+      "total": 65,
+      "ok": 65,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "θ",
+      "keyword": "think",
+      "total": 70,
+      "ok": 70,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "ð",
+      "keyword": "this",
+      "total": 43,
+      "ok": 43,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "v",
+      "keyword": "voice",
+      "total": 40,
+      "ok": 40,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "w",
+      "keyword": "wet",
+      "total": 70,
+      "ok": 70,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "z",
+      "keyword": "zoo",
+      "total": 17,
+      "ok": 17,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "ʒ",
+      "keyword": "pleasure",
+      "total": 39,
+      "ok": 39,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    },
+    {
+      "symbol": "dʒ",
+      "keyword": "just",
+      "total": 77,
+      "ok": 77,
+      "mismatch": 0,
+      "missing": 0,
+      "mismatches": [],
+      "missingWords": []
+    }
+  ]
+}
