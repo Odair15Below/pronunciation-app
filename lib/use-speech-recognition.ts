@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { markAudioOutputCold } from "@/lib/use-speech"
 
 export type ModelStatus = "loading" | "ready" | "error"
 
@@ -264,6 +265,7 @@ export function useSpeechRecognition() {
       window.clearTimeout(maxTimerRef.current)
       maxTimerRef.current = null
     }
+    const hadActiveStream = Boolean(streamRef.current || audioCtxRef.current)
     processorRef.current?.disconnect()
     processorRef.current = null
     if (audioCtxRef.current && audioCtxRef.current.state !== "closed") {
@@ -272,6 +274,9 @@ export function useSpeechRecognition() {
     audioCtxRef.current = null
     streamRef.current?.getTracks().forEach((t) => t.stop())
     streamRef.current = null
+    if (hadActiveStream) {
+      markAudioOutputCold()
+    }
   }, [])
 
   useEffect(() => {
