@@ -1,11 +1,13 @@
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { SoundDirectory, type HomeTab } from "@/components/sound-directory"
 import { PronunciationGym } from "@/components/pronunciation-gym"
 import { PlaylistWorkout } from "@/components/playlist-workout"
 import { OnboardingTour } from "@/components/onboarding-tour"
 import { WelcomeIntro } from "@/components/welcome-intro"
+import { WhisperPreloadBar } from "@/components/whisper-preload-bar"
 import { type TourScreen } from "@/lib/onboarding-tour"
 import { hasSeenWelcomeIntro } from "@/lib/welcome-intro"
+import { preloadWhisperModel } from "@/lib/use-speech-recognition"
 import type { Playlist } from "@/lib/playlists"
 
 type ActiveView =
@@ -22,6 +24,10 @@ export default function App() {
 
   const preTourViewRef = useRef<ActiveView | null>(null)
   const tourNavigatedToGymRef = useRef(false)
+
+  useEffect(() => {
+    preloadWhisperModel()
+  }, [])
 
   const handleStartIntro = useCallback(() => {
     setIntroOpen(true)
@@ -66,6 +72,8 @@ export default function App() {
 
   return (
     <>
+      <WhisperPreloadBar showLabel={view.kind === "home"} />
+
       {view.kind === "home" ? (
         <SoundDirectory
           activeTab={view.tab}

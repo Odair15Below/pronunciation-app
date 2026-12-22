@@ -1,11 +1,178 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 
 export type ModelStatus = "loading" | "ready" | "error"
+
+export type WhisperModelState = {
+  status: ModelStatus
+  progress: number
+  error: string | null
+}
 
 const TARGET_SAMPLE_RATE = 16000
 const SILENCE_THRESHOLD = 0.015
 const SILENCE_DURATION_MS = 1200
 const MIN_RECORD_BEFORE_SILENCE_MS = 700
+
+// ---------------------------------------------------------------------------
+// App-wide singleton Whisper Web Worker store
+// Preloads once when the app starts and stays warm across screen navigations.
+// ---------------------------------------------------------------------------
+
+type PendingRequest = {
+  onResult: (text: string) => void
+  onError: (message: string) => void
+}
+
+let sharedWorker: Worker | null = null
+let sharedState: WhisperModelState = {
+  status: "loading",
+  progress: 0,
+  error: null,
+}
+const stateListeners = new Set<() => void>()
+const pendingRequests = new Map<number, PendingRequest>()
+let nextRequestId = 1
+
+const SERVER_SNAPSHOT: WhisperModelState = {
+  status: "loading",
+  progress: 0,
+  error: null,
+}
+
+function emitModelState(next: WhisperModelState) {
+  if (
+    sharedState.status === next.status &&
+    sharedState.progress === next.progress &&
+    sharedState.error === next.error
+  ) {
+    return
+  }
+  sharedState = next
+  for (const listener of stateListeners) {
+    listener()
+  }
+}
+
+function subscribeModelState(listener: () => void): () => void {
+  stateListeners.add(listener)
+  return () => {
+    stateListeners.delete(listener)
+  }
+}
+
+function getModelStateSnapshot(): WhisperModelState {
+  return sharedState
+}
+
+function getServerModelStateSnapshot(): WhisperModelState {
+  return SERVER_SNAPSHOT
+}
+
+export function preloadWhisperModel(): void {
+  if (typeof window === "undefined" || typeof Worker === "undefined") return
+  if (sharedWorker) return
+
+  try {
+    const worker = new Worker(new URL("./whisper-worker.ts", import.meta.url), {
+      type: "module",
+    })
+    sharedWorker = worker
+
+    worker.addEventListener("message", (event: MessageEvent) => {
+      const msg = event.data as {
+        type: string
+        progress?: number
+        id?: number
+        text?: string
+        message?: string
+      }
+
+      if (msg.type === "progress" && typeof msg.progress === "number") {
+        if (sharedState.status !== "ready") {
+          emitModelState({
+            status: "loading",
+            progress: msg.progress,
+            error: null,
+          })
+        }
+      } else if (msg.type === "ready") {
+        emitModelState({
+          status: "ready",
+          progress: 100,
+          error: null,
+        })
+      } else if (msg.type === "result" && typeof msg.id === "number") {
+        const pending = pendingRequests.get(msg.id)
+        if (pending) {
+          pendingRequests.delete(msg.id)
+          pending.onResult(msg.text ?? "")
+        }
+      } else if (msg.type === "error") {
+        if (typeof msg.id === "number") {
+          const pending = pendingRequests.get(msg.id)
+          if (pending) {
+            pendingRequests.delete(msg.id)
+            pending.onError(msg.message ?? "Speech recognition failed")
+          }
+        } else {
+          emitModelState({
+            status: "error",
+            progress: 0,
+            error: msg.message ?? "Failed to load speech model",
+          })
+        }
+      }
+    })
+
+    worker.addEventListener("error", (event: ErrorEvent) => {
+      emitModelState({
+        status: "error",
+        progress: 0,
+        error: event.message || "Speech worker crashed",
+      })
+    })
+
+    worker.postMessage({ type: "load" })
+  } catch (err) {
+    emitModelState({
+      status: "error",
+      progress: 0,
+      error: err instanceof Error ? err.message : "Failed to start speech worker",
+    })
+  }
+}
+
+export function retryWhisperModel(): void {
+  if (typeof window === "undefined" || typeof Worker === "undefined") return
+  emitModelState({
+    status: "loading",
+    progress: 0,
+    error: null,
+  })
+  if (sharedWorker) {
+    sharedWorker.postMessage({ type: "load" })
+  } else {
+    preloadWhisperModel()
+  }
+}
+
+export function useWhisperModelStatus(): WhisperModelState {
+  const state = useSyncExternalStore(
+    subscribeModelState,
+    getModelStateSnapshot,
+    getServerModelStateSnapshot,
+  )
+
+  useEffect(() => {
+    preloadWhisperModel()
+  }, [])
+
+  return state
+}
+
+// ---------------------------------------------------------------------------
+// Audio resampling & WAV encoding
+// ---------------------------------------------------------------------------
 
 function resampleTo16k(samples: Float32Array, fromRate: number): Float32Array {
   if (fromRate === TARGET_SAMPLE_RATE) return samples
@@ -62,9 +229,7 @@ type StartOptions = {
 }
 
 export function useSpeechRecognition() {
-  const [modelStatus, setModelStatus] = useState<ModelStatus>("loading")
-  const [modelProgress, setModelProgress] = useState(0)
-  const [modelError, setModelError] = useState<string | null>(null)
+  const { status: modelStatus, progress: modelProgress, error: modelError } = useWhisperModelStatus()
 
   const [recording, setRecording] = useState(false)
   const [evaluating, setEvaluating] = useState(false)
@@ -77,10 +242,7 @@ export function useSpeechRecognition() {
     typeof navigator !== "undefined" &&
     Boolean(navigator.mediaDevices?.getUserMedia)
 
-  const workerRef = useRef<Worker | null>(null)
-  const pendingCallbacksRef = useRef<Map<number, (text: string) => void>>(new Map())
-  const nextIdRef = useRef(1)
-
+  const mountedRef = useRef(true)
   const streamRef = useRef<MediaStream | null>(null)
   const audioCtxRef = useRef<AudioContext | null>(null)
   const processorRef = useRef<ScriptProcessorNode | null>(null)
@@ -90,44 +252,10 @@ export function useSpeechRecognition() {
   const maxTimerRef = useRef<number | null>(null)
   const isRecordingRef = useRef(false)
 
-  // Lazy-load Whisper worker when PronunciationGym mounts
   useEffect(() => {
-    const worker = new Worker(new URL("./whisper-worker.ts", import.meta.url), {
-      type: "module",
-    })
-    workerRef.current = worker
-
-    worker.addEventListener("message", (event: MessageEvent) => {
-      const msg = event.data as { type: string; progress?: number; id?: number; text?: string; message?: string }
-      if (msg.type === "progress" && typeof msg.progress === "number") {
-        setModelProgress(msg.progress)
-      } else if (msg.type === "ready") {
-        setModelProgress(100)
-        setModelStatus("ready")
-      } else if (msg.type === "result" && typeof msg.id === "number") {
-        setEvaluating(false)
-        const cb = pendingCallbacksRef.current.get(msg.id)
-        if (cb) {
-          pendingCallbacksRef.current.delete(msg.id)
-          cb(msg.text ?? "")
-        }
-      } else if (msg.type === "error") {
-        if (typeof msg.id === "number") {
-          setEvaluating(false)
-          pendingCallbacksRef.current.delete(msg.id)
-          setMicError(msg.message ?? "Speech recognition failed")
-        } else {
-          setModelStatus("error")
-          setModelError(msg.message ?? "Failed to load speech model")
-        }
-      }
-    })
-
-    worker.postMessage({ type: "load" })
-
+    mountedRef.current = true
     return () => {
-      worker.terminate()
-      workerRef.current = null
+      mountedRef.current = false
     }
   }, [])
 
@@ -195,11 +323,24 @@ export function useSpeechRecognition() {
 
     const cb = onTranscriptRef.current
     onTranscriptRef.current = null
-    if (cb && workerRef.current) {
-      const id = nextIdRef.current++
-      pendingCallbacksRef.current.set(id, cb)
+    preloadWhisperModel()
+
+    if (cb && sharedWorker) {
+      const id = nextRequestId++
+      pendingRequests.set(id, {
+        onResult: (text) => {
+          if (!mountedRef.current) return
+          setEvaluating(false)
+          cb(text)
+        },
+        onError: (message) => {
+          if (!mountedRef.current) return
+          setEvaluating(false)
+          setMicError(message)
+        },
+      })
       setEvaluating(true)
-      workerRef.current.postMessage({ type: "transcribe", id, audio: audio16k }, [audio16k.buffer])
+      sharedWorker.postMessage({ type: "transcribe", id, audio: audio16k }, [audio16k.buffer])
     }
   }, [cleanupAudioGraph])
 
