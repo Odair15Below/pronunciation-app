@@ -1,8 +1,24 @@
-import { useMemo, useState } from "react"
-import { Pause, Play, RotateCcw, ArrowRight, Tag, ArrowLeft, ExternalLink } from "lucide-react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import {
+  Pause,
+  Play,
+  RotateCcw,
+  ArrowRight,
+  Tag,
+  ArrowLeft,
+  ExternalLink,
+  Mic,
+  Square,
+  Loader2,
+  Star,
+  Volume2,
+} from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { useSpeech } from "@/lib/use-speech"
+import { useSpeechRecognition } from "@/lib/use-speech-recognition"
+import { evaluatePronunciation, type EvaluationResult } from "@/lib/pronunciation-score"
+import { loadScoreStore, recordItemScore, type ScoreStore } from "@/lib/score-storage"
 import { families } from "@/lib/pronunciation-data"
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5] as const
@@ -24,32 +40,127 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
   const [itemIndex, setItemIndex] = useState(0)
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(0.75)
   const [autoPlay, setAutoPlay] = useState(true)
+  const [autoRecord, setAutoRecord] = useState(false)
+  const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null)
+  const [scoreStore, setScoreStore] = useState<ScoreStore>(() => loadScoreStore())
+  const [playingUserAudio, setPlayingUserAudio] = useState(false)
+
+  const userAudioRef = useRef<HTMLAudioElement | null>(null)
+
   const { speak, stop, speaking, supported } = useSpeech()
+  const {
+    modelStatus,
+    modelProgress,
+    modelError,
+    recording,
+    evaluating,
+    micLevel,
+    micSupported,
+    micError,
+    recordingUrl,
+    startRecording,
+    stopRecording,
+    clearRecording,
+  } = useSpeechRecognition()
 
   const phoneme = family.symbols[symbolIndex]
   const item = phoneme.items[itemIndex]
   const total = phoneme.items.length
   const progress = useMemo(() => ((itemIndex + 1) / total) * 100, [itemIndex, total])
+  const savedItemScore = scoreStore[phoneme.symbol]?.items[item.text]
+
+  const stopUserAudio = useCallback(() => {
+    if (userAudioRef.current) {
+      userAudioRef.current.pause()
+      userAudioRef.current.currentTime = 0
+      userAudioRef.current = null
+    }
+    setPlayingUserAudio(false)
+  }, [])
+
+  useEffect(() => {
+    return () => stopUserAudio()
+  }, [stopUserAudio])
+
+  const triggerRecordForItem = useCallback(
+    (targetItem: typeof item, targetSymbol: string) => {
+      if (!micSupported || modelStatus !== "ready") return
+      stopUserAudio()
+      setEvaluation(null)
+      void startRecording({
+        maxDurationMs: targetItem.type === "sentence" ? 13000 : 6000,
+        onTranscript: (transcript) => {
+          const result = evaluatePronunciation(targetItem.text, transcript, targetSymbol, targetItem.type)
+          setEvaluation(result)
+          setScoreStore(recordItemScore(targetSymbol, targetItem.text, result.score))
+        },
+      })
+    },
+    [micSupported, modelStatus, startRecording, stopUserAudio],
+  )
 
   const handlePlay = () => {
     if (speaking) {
       stop()
     } else {
-      speak(item.text, speed)
+      if (recording) stopRecording()
+      speak(
+        item.text,
+        speed,
+        autoRecord ? () => triggerRecordForItem(item, phoneme.symbol) : undefined,
+      )
     }
+  }
+
+  const handleRecordToggle = () => {
+    if (recording) {
+      stopRecording()
+    } else {
+      if (speaking) stop()
+      triggerRecordForItem(item, phoneme.symbol)
+    }
+  }
+
+  const handlePlayUserRecording = () => {
+    if (!recordingUrl) return
+    if (playingUserAudio) {
+      stopUserAudio()
+      return
+    }
+    if (speaking) stop()
+    const audio = new Audio(recordingUrl)
+    userAudioRef.current = audio
+    setPlayingUserAudio(true)
+    audio.onended = () => setPlayingUserAudio(false)
+    audio.onerror = () => setPlayingUserAudio(false)
+    void audio.play()
+  }
+
+  const clearAttemptState = () => {
+    stopRecording()
+    stopUserAudio()
+    clearRecording()
+    setEvaluation(null)
   }
 
   const selectSymbol = (index: number) => {
     stop()
+    clearAttemptState()
     setSymbolIndex(index)
     setItemIndex(0)
   }
 
   const nextItem = () => {
+    clearAttemptState()
     const nextIndex = (itemIndex + 1) % total
+    const nextPracticeItem = phoneme.items[nextIndex]
     setItemIndex(nextIndex)
     if (autoPlay && supported) {
-      speak(phoneme.items[nextIndex].text, speed)
+      speak(
+        nextPracticeItem.text,
+        speed,
+        autoRecord ? () => triggerRecordForItem(nextPracticeItem, phoneme.symbol) : undefined,
+      )
     } else {
       stop()
     }
@@ -57,6 +168,7 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
 
   const resetPractice = () => {
     stop()
+    clearAttemptState()
     setItemIndex(0)
   }
 
@@ -65,7 +177,11 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
       <header className="w-full">
         <button
           type="button"
-          onClick={onBack}
+          onClick={() => {
+            stop()
+            clearAttemptState()
+            onBack()
+          }}
           className="mb-6 inline-flex items-center gap-1.5 rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
@@ -96,6 +212,7 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
         <div className="flex flex-wrap items-center justify-center gap-2">
           {family.symbols.map((s, index) => {
             const active = index === symbolIndex
+            const symbolBest = scoreStore[s.symbol]?.bestScore
             return (
               <button
                 key={s.symbol}
@@ -113,11 +230,48 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
                 <span className={cn("text-xs", active ? "text-primary-foreground/80" : "text-muted-foreground")}>
                   {s.keyword}
                 </span>
+                {typeof symbolBest === "number" ? (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 text-[0.65rem] font-medium",
+                      active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-secondary text-secondary-foreground",
+                    )}
+                  >
+                    {symbolBest}%
+                  </span>
+                ) : null}
               </button>
             )
           })}
         </div>
       </section>
+
+      {/* Model download / status banner */}
+      {modelStatus === "loading" ? (
+        <div
+          className="mt-6 flex w-full items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground"
+          role="status"
+          aria-live="polite"
+        >
+          <Loader2 className="size-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
+          <div className="flex-1">
+            <div className="flex items-center justify-between">
+              <span>Loading speech recognition model (cached after first download)…</span>
+              <span className="font-mono font-medium text-foreground">{modelProgress}%</span>
+            </div>
+            <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary transition-[width] duration-300"
+                style={{ width: `${modelProgress}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      ) : modelStatus === "error" ? (
+        <p className="mt-6 w-full rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-center text-xs text-destructive">
+          Speech model unavailable ({modelError}). Listen-only mode is still active.
+        </p>
+      ) : null}
 
       {/* Progress */}
       <section className="mt-8 w-full" aria-label="Practice progress">
@@ -127,9 +281,16 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
             style={{ width: `${progress}%` }}
           />
         </div>
-        <p className="mt-3 text-center text-sm text-muted-foreground">
-          Practiced <span className="font-medium text-foreground">{itemIndex + 1}</span> of {total} items
-        </p>
+        <div className="mt-3 flex items-center justify-between text-sm text-muted-foreground">
+          <span>
+            Practiced <span className="font-medium text-foreground">{itemIndex + 1}</span> of {total} items
+          </span>
+          {savedItemScore ? (
+            <span className="text-xs">
+              Best: <span className="font-medium text-foreground">{savedItemScore.bestScore}%</span>
+            </span>
+          ) : null}
+        </div>
       </section>
 
       {/* Practice card */}
@@ -150,23 +311,128 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
             <Tag className="size-3.5" aria-hidden="true" />/{phoneme.symbol}/
           </span>
 
-          {/* Play button */}
-          <button
-            type="button"
-            onClick={handlePlay}
-            disabled={!supported}
-            aria-label={speaking ? "Stop audio" : "Play audio"}
-            className={cn(
-              "mt-8 flex size-16 items-center justify-center rounded-full text-primary-foreground transition-transform",
-              "bg-primary hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50",
-            )}
-          >
-            {speaking ? (
-              <Pause className="size-7" aria-hidden="true" />
-            ) : (
-              <Play className="ml-1 size-7" aria-hidden="true" />
-            )}
-          </button>
+          {/* Listen & Record buttons */}
+          <div className="mt-8 flex items-center justify-center gap-5">
+            <button
+              type="button"
+              onClick={handlePlay}
+              disabled={!supported}
+              aria-label={speaking ? "Stop audio" : "Play audio"}
+              className={cn(
+                "flex size-16 items-center justify-center rounded-full text-primary-foreground transition-transform",
+                "bg-primary hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50",
+              )}
+            >
+              {speaking ? (
+                <Pause className="size-7" aria-hidden="true" />
+              ) : (
+                <Play className="ml-1 size-7" aria-hidden="true" />
+              )}
+            </button>
+
+            <div className="relative flex items-center justify-center">
+              {recording ? (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-full bg-destructive/30 animate-ping"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-full bg-destructive/20 transition-transform duration-75"
+                    style={{ transform: `scale(${1 + micLevel * 0.55})` }}
+                  />
+                </>
+              ) : null}
+              <button
+                type="button"
+                onClick={handleRecordToggle}
+                disabled={!micSupported || modelStatus !== "ready" || evaluating}
+                aria-pressed={recording}
+                aria-label={
+                  evaluating
+                    ? "Evaluating pronunciation"
+                    : recording
+                      ? "Stop recording"
+                      : "Record your pronunciation"
+                }
+                className={cn(
+                  "relative flex size-16 items-center justify-center rounded-full border-2 transition-all",
+                  "hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50",
+                  recording
+                    ? "border-destructive bg-destructive text-white shadow-lg"
+                    : "border-border bg-secondary text-secondary-foreground hover:border-primary/60",
+                )}
+              >
+                {evaluating ? (
+                  <Loader2 className="size-6 animate-spin" aria-hidden="true" />
+                ) : recording ? (
+                  <Square className="size-6 fill-current" aria-hidden="true" />
+                ) : (
+                  <Mic className="size-7" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {recording ? (
+            <p className="mt-3 text-xs font-medium text-destructive">Listening… tap to stop</p>
+          ) : evaluating ? (
+            <p className="mt-3 text-xs font-medium text-muted-foreground">Analyzing pronunciation…</p>
+          ) : null}
+
+          {micError ? <p className="mt-3 text-xs text-destructive">{micError}</p> : null}
+
+          {/* Evaluation & Rating feedback */}
+          {evaluation ? (
+            <div className="mt-6 w-full rounded-xl border border-border bg-background/60 p-4 text-left">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1" aria-label={`Rated ${evaluation.stars} out of 5 stars`}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Star
+                      key={n}
+                      className={cn(
+                        "size-4",
+                        n <= evaluation.stars ? "fill-amber-400 text-amber-400" : "text-muted-foreground/40",
+                      )}
+                      aria-hidden="true"
+                    />
+                  ))}
+                  <span className="ml-2 text-sm font-semibold">{evaluation.score}%</span>
+                </div>
+                <span
+                  className={cn(
+                    "rounded-full px-2.5 py-0.5 text-xs font-medium",
+                    evaluation.verdict === "great"
+                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                      : evaluation.verdict === "close"
+                        ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                        : "bg-destructive/15 text-destructive",
+                  )}
+                >
+                  {evaluation.verdict === "great" ? "Great" : evaluation.verdict === "close" ? "Close" : "Try again"}
+                </span>
+              </div>
+
+              {evaluation.transcript ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Heard: <span className="font-medium text-foreground">“{evaluation.transcript}”</span>
+                </p>
+              ) : null}
+              <p className="mt-1 text-sm text-foreground">{evaluation.feedback}</p>
+
+              {recordingUrl ? (
+                <button
+                  type="button"
+                  onClick={handlePlayUserRecording}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+                >
+                  <Volume2 className="size-3.5" aria-hidden="true" />
+                  {playingUserAudio ? "Stop my recording" : "Play my recording"}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
 
           {/* Speed selector */}
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Playback speed">
@@ -191,19 +457,31 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
             })}
           </div>
 
-          <label className="mt-5 flex cursor-pointer items-center justify-center gap-2 text-sm text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={autoPlay}
-              onChange={(e) => setAutoPlay(e.target.checked)}
-              className="size-4 accent-primary"
-            />
-            Auto play
-          </label>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-5">
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={autoPlay}
+                onChange={(e) => setAutoPlay(e.target.checked)}
+                className="size-4 accent-primary"
+              />
+              Auto play
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={autoRecord}
+                onChange={(e) => setAutoRecord(e.target.checked)}
+                disabled={!micSupported}
+                className="size-4 accent-primary"
+              />
+              Auto record
+            </label>
+          </div>
 
           <p className="mt-5 text-sm text-muted-foreground">
             {supported
-              ? "Listen carefully, then repeat it out loud."
+              ? "Listen carefully, then tap the mic and repeat out loud."
               : "Audio isn't supported in this browser. Try Chrome, Edge, or Safari."}
           </p>
         </div>

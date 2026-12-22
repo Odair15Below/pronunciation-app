@@ -37,7 +37,7 @@ export function useSpeech() {
     setSpeaking(false)
   }, [])
 
-  const speak = useCallback((text: string, rate = 1) => {
+  const speak = useCallback((text: string, rate = 1, onEnd?: () => void) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return
     window.speechSynthesis.cancel()
     const utterance = new SpeechSynthesisUtterance(text)
@@ -48,7 +48,10 @@ export function useSpeech() {
     utterance.rate = rate
     utterance.pitch = 1
     utterance.onstart = () => setSpeaking(true)
-    utterance.onend = () => setSpeaking(false)
+    utterance.onend = () => {
+      setSpeaking(false)
+      onEnd?.()
+    }
     utterance.onerror = () => setSpeaking(false)
     window.speechSynthesis.speak(utterance)
   }, [])
