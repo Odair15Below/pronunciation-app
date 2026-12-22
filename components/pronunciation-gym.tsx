@@ -20,6 +20,7 @@ import { useSpeechRecognition } from "@/lib/use-speech-recognition"
 import { evaluatePronunciation, type EvaluationResult } from "@/lib/pronunciation-score"
 import { loadScoreStore, recordItemScore, type ScoreStore } from "@/lib/score-storage"
 import { families } from "@/lib/pronunciation-data"
+import { AddToPlaylistButton } from "@/components/playlist-builder-dialog"
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5] as const
 
@@ -175,18 +176,23 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col items-center px-4 py-10 sm:py-14">
       <header className="w-full">
-        <button
-          type="button"
-          onClick={() => {
-            stop()
-            clearAttemptState()
-            onBack()
-          }}
-          className="mb-6 inline-flex items-center gap-1.5 rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          All sounds
-        </button>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              stop()
+              clearAttemptState()
+              onBack()
+            }}
+            className="inline-flex items-center gap-1.5 rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            All sounds
+          </button>
+          <div data-tour="add-to-playlist">
+            <AddToPlaylistButton familyId={family.id} symbol={phoneme.symbol} />
+          </div>
+        </div>
         <p className="mb-2 text-center text-sm font-medium text-primary">{family.name}</p>
         <h1 className="text-balance text-center text-3xl font-bold tracking-tight sm:text-4xl">
           Practicing /{phoneme.symbol}/
@@ -317,6 +323,7 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
               type="button"
               onClick={handlePlay}
               disabled={!supported}
+              data-tour="listen-button"
               aria-label={speaking ? "Stop audio" : "Play audio"}
               className={cn(
                 "flex size-16 items-center justify-center rounded-full text-primary-foreground transition-transform",
@@ -330,7 +337,7 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
               )}
             </button>
 
-            <div className="relative flex items-center justify-center">
+            <div className="relative flex items-center justify-center" data-tour="record-button">
               {recording ? (
                 <>
                   <span
@@ -434,49 +441,51 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
             </div>
           ) : null}
 
-          {/* Speed selector */}
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Playback speed">
-            {SPEEDS.map((s) => {
-              const active = s === speed
-              return (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setSpeed(s)}
-                  aria-pressed={active}
-                  className={cn(
-                    "rounded-lg border px-3 py-1.5 text-sm transition-colors",
-                    active
-                      ? "border-primary bg-secondary font-medium text-foreground"
-                      : "border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground",
-                  )}
-                >
-                  {s}x
-                </button>
-              )
-            })}
-          </div>
+          {/* Speed selector & hands-free toggles */}
+          <div data-tour="playback-controls" className="mt-6 flex flex-col items-center">
+            <div className="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Playback speed">
+              {SPEEDS.map((s) => {
+                const active = s === speed
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setSpeed(s)}
+                    aria-pressed={active}
+                    className={cn(
+                      "rounded-lg border px-3 py-1.5 text-sm transition-colors",
+                      active
+                        ? "border-primary bg-secondary font-medium text-foreground"
+                        : "border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground",
+                    )}
+                  >
+                    {s}x
+                  </button>
+                )
+              })}
+            </div>
 
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-5">
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={autoPlay}
-                onChange={(e) => setAutoPlay(e.target.checked)}
-                className="size-4 accent-primary"
-              />
-              Auto play
-            </label>
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={autoRecord}
-                onChange={(e) => setAutoRecord(e.target.checked)}
-                disabled={!micSupported}
-                className="size-4 accent-primary"
-              />
-              Auto record
-            </label>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-5">
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={autoPlay}
+                  onChange={(e) => setAutoPlay(e.target.checked)}
+                  className="size-4 accent-primary"
+                />
+                Auto play
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={autoRecord}
+                  onChange={(e) => setAutoRecord(e.target.checked)}
+                  disabled={!micSupported}
+                  className="size-4 accent-primary"
+                />
+                Auto record
+              </label>
+            </div>
           </div>
 
           <p className="mt-5 text-sm text-muted-foreground">

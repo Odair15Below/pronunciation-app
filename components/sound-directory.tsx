@@ -1,38 +1,107 @@
 import { useState } from "react"
-import { Star, Volume2 } from "lucide-react"
+import { ListMusic, Star, Volume2 } from "lucide-react"
 import { families, contrasts, findSymbol, type PhoneticSound } from "@/lib/pronunciation-data"
 import { loadScoreStore, scoreToStarsCount, type ScoreStore } from "@/lib/score-storage"
+import type { Playlist } from "@/lib/playlists"
+import { PlaylistsPanel } from "@/components/playlists-panel"
+import { TourTriggerButton } from "@/components/onboarding-tour"
+import { cn } from "@/lib/utils"
+
+export type HomeTab = "sounds" | "playlists"
 
 type SoundDirectoryProps = {
+  activeTab: HomeTab
+  onTabChange: (tab: HomeTab) => void
   onSelect: (familyId: string, symbol: string) => void
+  onStartPlaylist: (playlist: Playlist) => void
+  onStartTour: () => void
 }
 
-export function SoundDirectory({ onSelect }: SoundDirectoryProps) {
+export function SoundDirectory({
+  activeTab,
+  onTabChange,
+  onSelect,
+  onStartPlaylist,
+  onStartTour,
+}: SoundDirectoryProps) {
   const [scoreStore] = useState<ScoreStore>(() => loadScoreStore())
 
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-4xl flex-col px-4 py-10 sm:py-14">
+      <div className="mb-4 flex items-center justify-end">
+        <TourTriggerButton onClick={onStartTour} />
+      </div>
+
       <header className="text-center">
         <p className="mb-2 flex items-center justify-center gap-2 text-sm font-medium text-primary">
           <Volume2 className="size-4" aria-hidden="true" />
           Pronunciation Gym
         </p>
-        <h1 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl">Choose a sound to practice</h1>
+        <h1 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl">
+          {activeTab === "sounds" ? "Choose a sound to practice" : "Practice playlists"}
+        </h1>
         <p className="mx-auto mt-3 max-w-md text-pretty text-sm text-muted-foreground">
-          Pick a phonetic symbol from a sound family. Each one is a short workout: listen, then repeat the words and
-          sentences out loud.
+          {activeTab === "sounds"
+            ? "Pick a phonetic symbol from a sound family. Each one is a short workout: listen, then repeat the words and sentences out loud."
+            : "Drill curated contrasts, adaptive score-based mixes, or build your own custom phoneme workouts."}
         </p>
+
+        <div className="mt-6 flex justify-center">
+          <div
+            role="tablist"
+            aria-label="Practice mode"
+            data-tour="home-tabs"
+            className="inline-flex items-center rounded-full border border-border bg-card p-1 shadow-xs"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "sounds"}
+              onClick={() => onTabChange("sounds")}
+              className={cn(
+                "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                activeTab === "sounds"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Volume2 className="size-4" aria-hidden="true" />
+              All Sounds
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "playlists"}
+              onClick={() => onTabChange("playlists")}
+              className={cn(
+                "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                activeTab === "playlists"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <ListMusic className="size-4" aria-hidden="true" />
+              Playlists
+            </button>
+          </div>
+        </div>
       </header>
 
-      <div className="mt-10 flex flex-col gap-10">
-        {families.map((family) => (
-          <Section
-            key={family.id}
-            id={family.id}
-            title={family.name}
-            description={family.description}
-            count={`${family.symbols.length} sounds`}
-          >
+      {activeTab === "playlists" ? (
+        <div className="mt-10">
+          <PlaylistsPanel scoreStore={scoreStore} onStartPlaylist={onStartPlaylist} />
+        </div>
+      ) : (
+        <div className="mt-10 flex flex-col gap-10">
+          {families.map((family, index) => (
+            <Section
+              key={family.id}
+              id={family.id}
+              title={family.name}
+              description={family.description}
+              count={`${family.symbols.length} sounds`}
+              dataTour={index === 0 ? "sound-families" : undefined}
+            >
             {family.pairs ? (
               <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {family.pairs.map((pair) => {
@@ -94,6 +163,7 @@ export function SoundDirectory({ onSelect }: SoundDirectoryProps) {
           </ul>
         </Section>
       </div>
+      )}
     </main>
   )
 }
@@ -103,16 +173,18 @@ function Section({
   title,
   description,
   count,
+  dataTour,
   children,
 }: {
   id: string
   title: string
   description: string
   count: string
+  dataTour?: string
   children: React.ReactNode
 }) {
   return (
-    <section aria-labelledby={`family-${id}`}>
+    <section aria-labelledby={`family-${id}`} data-tour={dataTour}>
       <div className="mb-4 flex items-baseline justify-between gap-4 border-l-2 border-primary pl-3">
         <div>
           <h2 id={`family-${id}`} className="text-lg font-semibold tracking-tight">
