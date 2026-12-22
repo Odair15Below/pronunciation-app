@@ -3,7 +3,9 @@ import { SoundDirectory, type HomeTab } from "@/components/sound-directory"
 import { PronunciationGym } from "@/components/pronunciation-gym"
 import { PlaylistWorkout } from "@/components/playlist-workout"
 import { OnboardingTour } from "@/components/onboarding-tour"
-import { hasCompletedTour, type TourScreen } from "@/lib/onboarding-tour"
+import { WelcomeIntro } from "@/components/welcome-intro"
+import { type TourScreen } from "@/lib/onboarding-tour"
+import { hasSeenWelcomeIntro } from "@/lib/welcome-intro"
 import type { Playlist } from "@/lib/playlists"
 
 type ActiveView =
@@ -15,10 +17,15 @@ const SAMPLE_TOUR_SOUND = { familyId: "long-vowels", symbol: "iː" } as const
 
 export default function App() {
   const [view, setView] = useState<ActiveView>({ kind: "home", tab: "sounds" })
-  const [tourOpen, setTourOpen] = useState<boolean>(() => !hasCompletedTour())
+  const [introOpen, setIntroOpen] = useState<boolean>(() => !hasSeenWelcomeIntro())
+  const [tourOpen, setTourOpen] = useState<boolean>(false)
 
   const preTourViewRef = useRef<ActiveView | null>(null)
   const tourNavigatedToGymRef = useRef(false)
+
+  const handleStartIntro = useCallback(() => {
+    setIntroOpen(true)
+  }, [])
 
   const handleStartTour = useCallback(() => {
     preTourViewRef.current = view
@@ -65,6 +72,7 @@ export default function App() {
           onTabChange={(tab) => setView({ kind: "home", tab })}
           onSelect={(familyId, symbol) => setView({ kind: "gym", familyId, symbol })}
           onStartPlaylist={(playlist) => setView({ kind: "playlist", playlist })}
+          onStartIntro={handleStartIntro}
           onStartTour={handleStartTour}
         />
       ) : view.kind === "gym" ? (
@@ -79,6 +87,12 @@ export default function App() {
           onBack={() => setView({ kind: "home", tab: "playlists" })}
         />
       )}
+
+      <WelcomeIntro
+        open={introOpen}
+        onOpenChange={setIntroOpen}
+        onStartTour={handleStartTour}
+      />
 
       <OnboardingTour
         open={tourOpen}

@@ -5,6 +5,7 @@ import { loadScoreStore, scoreToStarsCount, type ScoreStore } from "@/lib/score-
 import type { Playlist } from "@/lib/playlists"
 import { PlaylistsPanel } from "@/components/playlists-panel"
 import { TourTriggerButton } from "@/components/onboarding-tour"
+import { IntroTriggerButton } from "@/components/welcome-intro"
 import { cn } from "@/lib/utils"
 
 export type HomeTab = "sounds" | "playlists"
@@ -14,6 +15,7 @@ type SoundDirectoryProps = {
   onTabChange: (tab: HomeTab) => void
   onSelect: (familyId: string, symbol: string) => void
   onStartPlaylist: (playlist: Playlist) => void
+  onStartIntro: () => void
   onStartTour: () => void
 }
 
@@ -22,13 +24,15 @@ export function SoundDirectory({
   onTabChange,
   onSelect,
   onStartPlaylist,
+  onStartIntro,
   onStartTour,
 }: SoundDirectoryProps) {
   const [scoreStore] = useState<ScoreStore>(() => loadScoreStore())
 
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-4xl flex-col px-4 py-10 sm:py-14">
-      <div className="mb-4 flex items-center justify-end">
+      <div className="mb-4 flex items-center justify-end gap-2">
+        <IntroTriggerButton onClick={onStartIntro} />
         <TourTriggerButton onClick={onStartTour} />
       </div>
 
