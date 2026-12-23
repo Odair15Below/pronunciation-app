@@ -8,6 +8,7 @@ import { WhisperPreloadBar } from "@/components/whisper-preload-bar"
 import { type TourScreen } from "@/lib/onboarding-tour"
 import { hasSeenWelcomeIntro } from "@/lib/welcome-intro"
 import { preloadWhisperModel } from "@/lib/use-speech-recognition"
+import { recordLastVisitedSound } from "@/lib/score-storage"
 import type { Playlist } from "@/lib/playlists"
 
 type ActiveView =
@@ -78,7 +79,10 @@ export default function App() {
         <SoundDirectory
           activeTab={view.tab}
           onTabChange={(tab) => setView({ kind: "home", tab })}
-          onSelect={(familyId, symbol) => setView({ kind: "gym", familyId, symbol })}
+          onSelect={(familyId, symbol) => {
+            recordLastVisitedSound(familyId, symbol)
+            setView({ kind: "gym", familyId, symbol })
+          }}
           onStartPlaylist={(playlist) => setView({ kind: "playlist", playlist })}
           onStartIntro={handleStartIntro}
           onStartTour={handleStartTour}

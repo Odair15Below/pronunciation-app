@@ -13,9 +13,9 @@ import {
   Shuffle,
   Square,
   Star,
-  Tag,
   Trophy,
   Volume2,
+  X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -28,6 +28,19 @@ import { buildPlaylistQueue, type Playlist, type WorkoutQueueItem } from "@/lib/
 import { AddToPlaylistButton } from "@/components/playlist-builder-dialog"
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5] as const
+const ADVANCE_MS_GREAT = 2500
+const ADVANCE_MS_RETRY = 4500
+const RETRY_COUNTDOWN_MS = 3000
+const MAX_RETRY_ATTEMPTS = 3
+
+type CountdownMode = "next" | "retry"
+
+type CountdownState = {
+  mode: CountdownMode
+  endAt: number
+  remainingMs: number
+  totalMs: number
+}
 
 type SessionAttempt = {
   queueId: string
@@ -48,13 +61,20 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
   const [completed, setCompleted] = useState(false)
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(0.75)
   const [autoPlay, setAutoPlay] = useState(true)
-  const [autoRecord, setAutoRecord] = useState(false)
+  const [autoRecord, setAutoRecord] = useState(true)
+  const [autoAdvance, setAutoAdvance] = useState(true)
+  const [attempts, setAttempts] = useState(0)
   const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null)
+  const [countdown, setCountdown] = useState<CountdownState | null>(null)
   const [scoreStore, setScoreStore] = useState<ScoreStore>(() => loadScoreStore())
   const [sessionAttempts, setSessionAttempts] = useState<SessionAttempt[]>([])
   const [playingUserAudio, setPlayingUserAudio] = useState(false)
 
   const userAudioRef = useRef<HTMLAudioElement | null>(null)
+  const autoAdvanceRef = useRef(autoAdvance)
+  const attemptsRef = useRef(attempts)
+  const nextOrFinishRef = useRef<() => void>(() => {})
+  const retryItemRef = useRef<() => void>(() => {})
 
   const queue = useMemo(() => buildPlaylistQueue(playlist, { mixSounds }), [playlist, mixSounds])
 
@@ -90,6 +110,13 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
     clearRecording,
   } = useSpeechRecognition()
 
+  autoAdvanceRef.current = autoAdvance
+  attemptsRef.current = attempts
+
+  const cancelCountdown = useCallback(() => {
+    setCountdown(null)
+  }, [])
+
   const stopUserAudio = useCallback(() => {
     if (userAudioRef.current) {
       userAudioRef.current.pause()
@@ -104,16 +131,19 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
   }, [stopUserAudio])
 
   const clearAttemptState = useCallback(() => {
+    cancelCountdown()
     stopRecording()
     stopUserAudio()
     clearRecording()
     setEvaluation(null)
-  }, [clearRecording, stopRecording, stopUserAudio])
+  }, [cancelCountdown, clearRecording, stopRecording, stopUserAudio])
 
   // Reset if playlist id changes
   useEffect(() => {
     stop()
     clearAttemptState()
+    attemptsRef.current = 0
+    setAttempts(0)
     setItemIndex(0)
     setCompleted(false)
     setSessionAttempts([])
@@ -143,6 +173,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
   const triggerRecordForItem = useCallback(
     (target: WorkoutQueueItem) => {
       if (!micSupported || modelStatus !== "ready") return
+      cancelCountdown()
       stopUserAudio()
       setEvaluation(null)
       void startRecording({
@@ -161,14 +192,44 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
               score: result.score,
             },
           ])
+
+          const nextAttempts = attemptsRef.current + 1
+          attemptsRef.current = nextAttempts
+          setAttempts(nextAttempts)
+
+          if (!autoAdvanceRef.current) return
+
+          if (result.verdict === "great") {
+            setCountdown({
+              mode: "next",
+              endAt: Date.now() + ADVANCE_MS_GREAT,
+              remainingMs: ADVANCE_MS_GREAT,
+              totalMs: ADVANCE_MS_GREAT,
+            })
+          } else if (nextAttempts >= MAX_RETRY_ATTEMPTS) {
+            setCountdown({
+              mode: "next",
+              endAt: Date.now() + ADVANCE_MS_RETRY,
+              remainingMs: ADVANCE_MS_RETRY,
+              totalMs: ADVANCE_MS_RETRY,
+            })
+          } else {
+            setCountdown({
+              mode: "retry",
+              endAt: Date.now() + RETRY_COUNTDOWN_MS,
+              remainingMs: RETRY_COUNTDOWN_MS,
+              totalMs: RETRY_COUNTDOWN_MS,
+            })
+          }
         },
       })
     },
-    [micSupported, modelStatus, startRecording, stopUserAudio],
+    [cancelCountdown, micSupported, modelStatus, startRecording, stopUserAudio],
   )
 
   const handlePlay = () => {
     if (!current) return
+    cancelCountdown()
     if (speaking) {
       stop()
     } else {
@@ -183,6 +244,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
 
   const handleRecordToggle = () => {
     if (!current) return
+    cancelCountdown()
     if (recording) {
       stopRecording()
     } else {
@@ -193,6 +255,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
 
   const handlePlayUserRecording = () => {
     if (!recordingUrl) return
+    cancelCountdown()
     if (playingUserAudio) {
       stopUserAudio()
       return
@@ -209,6 +272,8 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
   const handleToggleMix = () => {
     stop()
     clearAttemptState()
+    attemptsRef.current = 0
+    setAttempts(0)
     setMixSounds((prev) => !prev)
     setItemIndex(0)
     setCompleted(false)
@@ -217,6 +282,8 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
 
   const handleNextOrFinish = () => {
     clearAttemptState()
+    attemptsRef.current = 0
+    setAttempts(0)
     if (isLastItem) {
       stop()
       setCompleted(true)
@@ -236,9 +303,53 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
     }
   }
 
+  const retryCurrentItem = () => {
+    if (!current) return
+    cancelCountdown()
+    stopUserAudio()
+    clearRecording()
+    setEvaluation(null)
+    if (supported) {
+      speak(current.item.text, speed, () => triggerRecordForItem(current))
+    } else {
+      triggerRecordForItem(current)
+    }
+  }
+
+  nextOrFinishRef.current = handleNextOrFinish
+  retryItemRef.current = retryCurrentItem
+
+  useEffect(() => {
+    if (!countdown) return
+    const timer = window.setInterval(() => {
+      const remaining = countdown.endAt - Date.now()
+      if (remaining <= 0) {
+        const mode = countdown.mode
+        window.clearInterval(timer)
+        setCountdown(null)
+        if (mode === "retry") {
+          retryItemRef.current()
+        } else {
+          nextOrFinishRef.current()
+        }
+      } else {
+        setCountdown((prev) => (prev ? { ...prev, remainingMs: remaining } : null))
+      }
+    }, 80)
+    return () => window.clearInterval(timer)
+  }, [countdown?.endAt, countdown?.mode])
+
+  useEffect(() => {
+    if (!autoAdvance) {
+      setCountdown(null)
+    }
+  }, [autoAdvance])
+
   const handleResetWorkout = () => {
     stop()
     clearAttemptState()
+    attemptsRef.current = 0
+    setAttempts(0)
     setItemIndex(0)
     setCompleted(false)
     setSessionAttempts([])
@@ -260,13 +371,15 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
 
     const perSound = playlistSounds.map((sound) => {
       const itemsCount = queue.filter((q) => q.familyId === sound.familyId && q.symbol === sound.symbol).length
-      const attempts = sessionAttempts.filter((a) => a.familyId === sound.familyId && a.symbol === sound.symbol)
+      const soundAttempts = sessionAttempts.filter((a) => a.familyId === sound.familyId && a.symbol === sound.symbol)
       const avgScore =
-        attempts.length > 0 ? Math.round(attempts.reduce((sum, a) => sum + a.score, 0) / attempts.length) : null
+        soundAttempts.length > 0
+          ? Math.round(soundAttempts.reduce((sum, a) => sum + a.score, 0) / soundAttempts.length)
+          : null
       return {
         ...sound,
         itemsCount,
-        attemptsCount: attempts.length,
+        attemptsCount: soundAttempts.length,
         avgScore,
       }
     })
@@ -280,57 +393,73 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
     }
   }, [sessionAttempts, playlistSounds, queue])
 
-  const playlistBadgeLabel =
-    playlist.badge ?? (playlist.kind === "custom" ? "Custom Playlist" : playlist.kind === "smart" ? "Smart" : "Curated")
+  const isNextCountdown = countdown?.mode === "next"
+  const isRetryCountdown = countdown?.mode === "retry"
+  const countdownSeconds = countdown ? Math.max(1, Math.ceil(countdown.remainingMs / 1000)) : 0
+  const countdownProgress = countdown
+    ? Math.min(100, Math.max(0, ((countdown.totalMs - countdown.remainingMs) / countdown.totalMs) * 100))
+    : 0
 
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col items-center px-4 py-10 sm:py-14">
-      {/* Header */}
+    <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col items-center px-4 py-6 sm:py-10">
+      {/* Slim Header */}
       <header className="w-full">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={handleBack}
             className="inline-flex items-center gap-1.5 rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
-            Back to Playlists
+            Workouts
           </button>
 
-          {total > 1 ? (
-            <button
-              type="button"
-              onClick={handleToggleMix}
-              aria-pressed={mixSounds}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                mixSounds
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-muted-foreground hover:border-primary/60 hover:bg-accent hover:text-foreground",
-              )}
-            >
-              <Shuffle className="size-3.5" aria-hidden="true" />
-              Mix sounds
-            </button>
-          ) : null}
+          <div className="flex items-center gap-2">
+            {total > 1 ? (
+              <button
+                type="button"
+                onClick={handleToggleMix}
+                aria-pressed={mixSounds}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  mixSounds
+                    ? "border-primary/60 bg-secondary text-foreground"
+                    : "border-border/80 bg-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground",
+                )}
+              >
+                <Shuffle className="size-3.5" aria-hidden="true" />
+                Mix sounds
+              </button>
+            ) : null}
+
+            {!completed && current ? (
+              <AddToPlaylistButton familyId={current.familyId} symbol={current.symbol} />
+            ) : null}
+          </div>
         </div>
 
-        <div className="flex flex-col items-center text-center">
-          <span className="mb-2 rounded-full bg-primary/15 px-3 py-0.5 text-xs font-medium text-primary">
-            {playlistBadgeLabel}
-          </span>
-          <h1 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl">{playlist.name}</h1>
-          {playlist.description ? (
-            <p className="mt-2 max-w-lg text-pretty text-sm text-muted-foreground">{playlist.description}</p>
+        {/* Compact workout title row */}
+        <div className="mt-5 flex flex-wrap items-baseline justify-between gap-2">
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{playlist.name}</h1>
+          {!completed && current?.youtubeId ? (
+            <a
+              href={`https://www.youtube.com/watch?v=${current.youtubeId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Watch /{current.symbol}/ lesson
+              <ExternalLink className="size-3" aria-hidden="true" />
+            </a>
           ) : null}
         </div>
       </header>
 
-      {/* Playlist Sounds Pill Strip */}
+      {/* Slim Single-Row Playlist Sounds Strip */}
       {playlistSounds.length > 0 ? (
-        <section aria-label="Sounds in this workout" className="mt-6 w-full">
-          <div className="flex flex-wrap items-center justify-center gap-2">
+        <section aria-label="Sounds in this workout" className="mt-4 w-full">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
             {playlistSounds.map((sound) => {
               const isActive = !completed && current?.familyId === sound.familyId && current?.symbol === sound.symbol
               const stats = soundProgressMap.get(sound.key)
@@ -340,30 +469,23 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                   key={sound.key}
                   aria-current={isActive ? "step" : undefined}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors",
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors",
                     isActive
-                      ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                      ? "border-primary/60 bg-secondary font-medium text-foreground"
                       : isDone
-                        ? "border-primary/40 bg-primary/10 text-foreground"
-                        : "border-border bg-card text-card-foreground",
+                        ? "border-emerald-500/30 bg-emerald-500/10 text-foreground"
+                        : "border-border/80 bg-transparent text-muted-foreground",
                   )}
                 >
                   {isDone && !isActive ? (
-                    <Check className="size-3.5 text-primary" aria-hidden="true" />
+                    <Check className="size-3 text-emerald-500" aria-hidden="true" />
                   ) : null}
                   <span className="font-mono text-sm leading-none">/{sound.symbol}/</span>
-                  <span className={cn(isActive ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                  <span className={cn(isActive ? "text-foreground/75" : "text-muted-foreground")}>
                     {sound.keyword}
                   </span>
                   {mixSounds && stats && stats.total > 0 && !isDone ? (
-                    <span
-                      className={cn(
-                        "rounded-full px-1.5 py-0.5 text-[0.65rem] font-medium",
-                        isActive
-                          ? "bg-primary-foreground/20 text-primary-foreground"
-                          : "bg-secondary text-secondary-foreground",
-                      )}
-                    >
+                    <span className="rounded-full bg-background/70 px-1.5 py-0.5 font-mono text-[0.65rem] leading-none text-muted-foreground">
                       {stats.done}/{stats.total}
                     </span>
                   ) : null}
@@ -376,21 +498,21 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
 
       {/* Empty Queue Fallback */}
       {total === 0 ? (
-        <section className="mt-8 w-full rounded-2xl border border-border bg-card p-8 text-center">
-          <p className="text-base font-semibold text-foreground">No items in this playlist</p>
+        <section className="mt-6 w-full rounded-2xl border border-border bg-card p-8 text-center">
+          <p className="text-base font-semibold text-foreground">No items in this workout</p>
           <p className="mt-2 text-sm text-muted-foreground">
             {playlist.emptyHint ?? "Add at least one sound to this playlist to begin practicing."}
           </p>
           <Button type="button" size="lg" onClick={handleBack} className="mt-6 gap-2">
             <ArrowLeft className="size-4" aria-hidden="true" />
-            Back to Playlists
+            Back to Workouts
           </Button>
         </section>
       ) : completed ? (
         /* Workout Summary Card */
         <section
           aria-label="Workout summary"
-          className="mt-8 w-full rounded-2xl border border-border bg-card p-6 sm:p-8"
+          className="mt-6 w-full rounded-2xl border border-border bg-card p-6 sm:p-8"
         >
           <div className="flex flex-col items-center text-center">
             <div className="flex size-14 items-center justify-center rounded-full bg-primary/15 text-primary">
@@ -407,10 +529,9 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
               <span className="font-medium text-foreground">{playlist.name}</span>.
             </p>
 
-            {/* Overall Score or Listen-only Banner */}
             {summaryStats.hasAttempts && summaryStats.overallAvg !== null && summaryStats.overallStars !== null ? (
               <div className="mt-6 flex w-full flex-col items-center rounded-xl border border-border bg-background/60 px-5 py-4">
-                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   Session Average
                 </span>
                 <div className="mt-1.5 flex items-center gap-3">
@@ -444,8 +565,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
               <div className="mt-6 w-full rounded-xl border border-border bg-background/60 px-5 py-4 text-center">
                 <p className="text-sm font-semibold text-foreground">Listen-only workout complete</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Great ear training! Try recording a few items next round to get instant pronunciation scores and
-                  per-sound ratings.
+                  Great ear training! Record a few items next round to get pronunciation scores and per-sound ratings.
                 </p>
               </div>
             )}
@@ -453,7 +573,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
 
           {/* Per-sound breakdown */}
           <div className="mt-6">
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Per-Sound Breakdown
             </h3>
             <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-background/40">
@@ -466,9 +586,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                         /{entry.symbol}/
                       </span>
                       <div>
-                        <p className="text-sm font-medium text-foreground">
-                          as in <span className="font-semibold">{entry.keyword}</span>
-                        </p>
+                        <p className="text-sm font-medium text-foreground">{entry.keyword}</p>
                         <p className="text-xs text-muted-foreground">
                           {entry.itemsCount} {entry.itemsCount === 1 ? "item" : "items"} · {entry.familyName}
                         </p>
@@ -489,7 +607,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                             />
                           ))}
                         </div>
-                        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground">
+                        <span className="rounded-full bg-secondary px-2.5 py-0.5 font-mono text-xs font-semibold text-secondary-foreground">
                           {entry.avgScore}%
                         </span>
                       </div>
@@ -505,14 +623,14 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
           </div>
 
           {/* Summary Actions */}
-          <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Button type="button" size="lg" onClick={handleResetWorkout} className="gap-2">
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+            <Button type="button" variant="outline" size="lg" onClick={handleBack} className="gap-2">
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              Back to Workouts
+            </Button>
+            <Button type="button" size="lg" onClick={handleResetWorkout} className="gap-2 px-5">
               <RotateCcw className="size-4" aria-hidden="true" />
               Practice Again
-            </Button>
-            <Button type="button" variant="secondary" size="lg" onClick={handleBack} className="gap-2">
-              <ArrowLeft className="size-4" aria-hidden="true" />
-              Back to Playlists
             </Button>
           </div>
         </section>
@@ -521,14 +639,14 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
           {/* Model download / status banner */}
           {modelStatus === "loading" ? (
             <div
-              className="mt-6 flex w-full items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground"
+              className="mt-4 flex w-full items-center gap-3 rounded-xl border border-border bg-card px-4 py-2.5 text-xs text-muted-foreground"
               role="status"
               aria-live="polite"
             >
               <Loader2 className="size-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
               <div className="flex-1">
                 <div className="flex items-center justify-between">
-                  <span>Loading speech recognition model (cached after first download)…</span>
+                  <span>Loading speech recognition model…</span>
                   <span className="font-mono font-medium text-foreground">{modelProgress}%</span>
                 </div>
                 <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-muted">
@@ -540,152 +658,146 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
               </div>
             </div>
           ) : modelStatus === "error" ? (
-            <p className="mt-6 w-full rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-center text-xs text-destructive">
+            <p className="mt-4 w-full rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-center text-xs text-destructive">
               Speech model unavailable ({modelError}). Listen-only mode is still active.
             </p>
           ) : null}
 
-          {/* Progress & Active Sound Context */}
+          {/* Slim Progress Bar */}
           <section className="mt-6 w-full" aria-label="Workout progress">
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-              <span>
-                Item <span className="font-medium text-foreground">{itemIndex + 1}</span> of {total}
-              </span>
-              {savedItemScore ? (
-                <span className="text-xs">
-                  Best: <span className="font-medium text-foreground">{savedItemScore.bestScore}%</span>
-                </span>
-              ) : null}
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card/60 px-3.5 py-2.5 text-xs">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
-                <span>
-                  Practicing{" "}
-                  <span className="font-mono text-sm font-semibold text-foreground">/{current.symbol}/</span> · as in{" "}
-                  <span className="font-medium text-foreground">{current.keyword}</span>
-                </span>
-                {current.youtubeId ? (
-                  <a
-                    href={`https://www.youtube.com/watch?v=${current.youtubeId}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    Watch lesson
-                    <ExternalLink className="size-3" aria-hidden="true" />
-                  </a>
-                ) : null}
+            <div className="flex items-center gap-3">
+              <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out motion-reduce:transition-none"
+                  style={{ width: `${progress}%` }}
+                />
               </div>
-
-              <AddToPlaylistButton familyId={current.familyId} symbol={current.symbol} />
+              <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                <span className="text-foreground">{itemIndex + 1}</span>/{total}
+              </span>
             </div>
           </section>
 
-          {/* Practice Card */}
-          <section className="mt-4 w-full rounded-2xl border border-border bg-card p-6 sm:p-10" aria-live="polite">
+          {/* Focused Practice Card */}
+          <section
+            className="mt-3 flex w-full flex-col rounded-2xl border border-border bg-card p-6 sm:p-10"
+            aria-live="polite"
+          >
             <div className="flex flex-col items-center text-center">
-              <span
+              {/* Quiet item + target sound metadata */}
+              <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+                {current.item.type}
+                <span className="font-normal tracking-normal">
+                  {" "}
+                  · <span className="font-mono font-semibold text-foreground">/{current.symbol}/</span> (
+                  {current.keyword})
+                </span>
+                {savedItemScore ? (
+                  <span className="font-normal tracking-normal"> · Best {savedItemScore.bestScore}%</span>
+                ) : null}
+              </p>
+
+              {/* Hero prompt */}
+              <p
                 className={cn(
-                  "mb-4 rounded-full px-3 py-1 text-xs font-medium uppercase tracking-wide",
+                  "mt-6 text-balance font-bold tracking-tight",
                   current.item.type === "word"
-                    ? "bg-secondary text-secondary-foreground"
-                    : "bg-primary/15 text-primary",
+                    ? "text-5xl leading-none sm:text-6xl"
+                    : "text-2xl font-semibold leading-snug sm:text-3xl",
                 )}
               >
-                {current.item.type}
-              </span>
+                {current.item.text}
+              </p>
 
-              <p className="text-pretty text-3xl font-bold leading-tight sm:text-4xl">{current.item.text}</p>
-
-              <span className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 font-mono text-sm text-secondary-foreground">
-                <Tag className="size-3.5" aria-hidden="true" />/{current.symbol}/
-              </span>
-
-              {/* Listen & Record buttons */}
-              <div className="mt-8 flex items-center justify-center gap-5">
-                <button
-                  type="button"
-                  onClick={handlePlay}
-                  disabled={!supported}
-                  aria-label={speaking ? "Stop audio" : "Play audio"}
-                  className={cn(
-                    "flex size-16 items-center justify-center rounded-full text-primary-foreground transition-transform",
-                    "bg-primary hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                  )}
-                >
-                  {speaking ? (
-                    <Pause className="size-7" aria-hidden="true" />
-                  ) : (
-                    <Play className="ml-1 size-7" aria-hidden="true" />
-                  )}
-                </button>
-
-                <div className="relative flex items-center justify-center">
-                  {recording ? (
-                    <>
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 rounded-full bg-destructive/30 animate-ping"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 rounded-full bg-destructive/20 transition-transform duration-75"
-                        style={{ transform: `scale(${1 + micLevel * 0.55})` }}
-                      />
-                    </>
-                  ) : null}
+              {/* Primary Listen & Speak controls */}
+              <div className="mt-10 flex items-start justify-center gap-8">
+                <div className="flex flex-col items-center gap-2">
                   <button
                     type="button"
-                    onClick={handleRecordToggle}
-                    disabled={!micSupported || modelStatus !== "ready" || evaluating}
-                    aria-pressed={recording}
-                    aria-label={
-                      evaluating
-                        ? "Evaluating pronunciation"
-                        : recording
-                          ? "Stop recording"
-                          : "Record your pronunciation"
-                    }
+                    onClick={handlePlay}
+                    disabled={!supported}
+                    aria-label={speaking ? "Stop audio" : "Play audio"}
                     className={cn(
-                      "relative flex size-16 items-center justify-center rounded-full border-2 transition-all",
-                      "hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50",
+                      "flex size-16 items-center justify-center rounded-full text-primary-foreground transition-transform",
+                      "bg-primary hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50",
                       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                      recording
-                        ? "border-destructive bg-destructive text-white shadow-lg"
-                        : "border-border bg-secondary text-secondary-foreground hover:border-primary/60",
                     )}
                   >
-                    {evaluating ? (
-                      <Loader2 className="size-6 animate-spin" aria-hidden="true" />
-                    ) : recording ? (
-                      <Square className="size-6 fill-current" aria-hidden="true" />
+                    {speaking ? (
+                      <Pause className="size-7" aria-hidden="true" />
                     ) : (
-                      <Mic className="size-7" aria-hidden="true" />
+                      <Play className="ml-0.5 size-7" aria-hidden="true" />
                     )}
                   </button>
+                  <span className="text-xs text-muted-foreground">{speaking ? "Stop" : "Listen"}</span>
+                </div>
+
+                <div className="flex flex-col items-center gap-2">
+                  <div className="relative flex items-center justify-center">
+                    {recording ? (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 rounded-full bg-destructive/30 animate-ping motion-reduce:animate-none"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 rounded-full bg-destructive/20 transition-transform duration-75"
+                          style={{ transform: `scale(${1 + micLevel * 0.55})` }}
+                        />
+                      </>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={handleRecordToggle}
+                      disabled={!micSupported || modelStatus !== "ready" || evaluating}
+                      aria-pressed={recording}
+                      aria-label={
+                        evaluating
+                          ? "Evaluating pronunciation"
+                          : recording
+                            ? "Stop recording"
+                            : "Record your pronunciation"
+                      }
+                      className={cn(
+                        "relative flex size-16 items-center justify-center rounded-full border transition-all",
+                        "hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                        recording
+                          ? "border-destructive bg-destructive text-white shadow-lg"
+                          : "border-border bg-secondary text-secondary-foreground hover:border-foreground/40",
+                      )}
+                    >
+                      {evaluating ? (
+                        <Loader2 className="size-6 animate-spin" aria-hidden="true" />
+                      ) : recording ? (
+                        <Square className="size-5 fill-current" aria-hidden="true" />
+                      ) : (
+                        <Mic className="size-7" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                  <span
+                    className={cn(
+                      "text-xs",
+                      recording ? "font-medium text-destructive" : "text-muted-foreground",
+                    )}
+                  >
+                    {evaluating ? "Scoring…" : recording ? "Tap to stop" : "Speak"}
+                  </span>
                 </div>
               </div>
 
-              {recording ? (
-                <p className="mt-3 text-xs font-medium text-destructive">Listening… tap to stop</p>
-              ) : evaluating ? (
-                <p className="mt-3 text-xs font-medium text-muted-foreground">Analyzing pronunciation…</p>
+              {micError ? <p className="mt-4 text-xs text-destructive">{micError}</p> : null}
+              {!supported ? (
+                <p className="mt-4 text-xs text-muted-foreground">
+                  Audio isn&apos;t supported in this browser. Try Chrome, Edge, or Safari.
+                </p>
               ) : null}
 
-              {micError ? <p className="mt-3 text-xs text-destructive">{micError}</p> : null}
-
-              {/* Evaluation & Rating feedback */}
+              {/* Evaluation feedback */}
               {evaluation ? (
-                <div className="mt-6 w-full rounded-xl border border-border bg-background/60 p-4 text-left">
+                <div className="mt-7 w-full rounded-xl border border-border bg-background/60 p-4 text-left">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1" aria-label={`Rated ${evaluation.stars} out of 5 stars`}>
                       {[1, 2, 3, 4, 5].map((n) => (
@@ -700,22 +812,36 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                       ))}
                       <span className="ml-2 text-sm font-semibold">{evaluation.score}%</span>
                     </div>
-                    <span
-                      className={cn(
-                        "rounded-full px-2.5 py-0.5 text-xs font-medium",
-                        evaluation.verdict === "great"
-                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          "rounded-full px-2.5 py-0.5 text-xs font-medium",
+                          evaluation.verdict === "great"
+                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                            : evaluation.verdict === "close"
+                              ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                              : "bg-destructive/15 text-destructive",
+                        )}
+                      >
+                        {evaluation.verdict === "great"
+                          ? "Great"
                           : evaluation.verdict === "close"
-                            ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                            : "bg-destructive/15 text-destructive",
-                      )}
-                    >
-                      {evaluation.verdict === "great"
-                        ? "Great"
-                        : evaluation.verdict === "close"
-                          ? "Close"
-                          : "Try again"}
-                    </span>
+                            ? "Close"
+                            : "Try again"}
+                      </span>
+
+                      {recordingUrl ? (
+                        <button
+                          type="button"
+                          onClick={handlePlayUserRecording}
+                          className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <Volume2 className="size-3" aria-hidden="true" />
+                          {playingUserAudio ? "Stop" : "My audio"}
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
 
                   {evaluation.transcript ? (
@@ -725,93 +851,163 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                   ) : null}
                   <p className="mt-1 text-sm text-foreground">{evaluation.feedback}</p>
 
-                  {recordingUrl ? (
-                    <button
-                      type="button"
-                      onClick={handlePlayUserRecording}
-                      className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <Volume2 className="size-3.5" aria-hidden="true" />
-                      {playingUserAudio ? "Stop my recording" : "Play my recording"}
-                    </button>
+                  {evaluation.verdict !== "great" && attempts < MAX_RETRY_ATTEMPTS ? (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+                      <span className="text-xs text-muted-foreground">
+                        Attempt {attempts} of {MAX_RETRY_ATTEMPTS}
+                        {isRetryCountdown
+                          ? ` · Replaying & recording in ${countdownSeconds}s`
+                          : ` · ${MAX_RETRY_ATTEMPTS - attempts} ${MAX_RETRY_ATTEMPTS - attempts === 1 ? "try" : "tries"} left`}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {isRetryCountdown ? (
+                          <button
+                            type="button"
+                            onClick={cancelCountdown}
+                            className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                          >
+                            Pause
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={retryCurrentItem}
+                          className="relative overflow-hidden rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+                        >
+                          {isRetryCountdown ? (
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-y-0 left-0 bg-primary/20 transition-[width] duration-75 ease-linear motion-reduce:transition-none"
+                              style={{ width: `${countdownProgress}%` }}
+                            />
+                          ) : null}
+                          <span className="relative z-10">
+                            {isRetryCountdown ? `Retry in ${countdownSeconds}s` : "Retry now"}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
                   ) : null}
                 </div>
               ) : null}
-
-              {/* Speed selector */}
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Playback speed">
-                {SPEEDS.map((s) => {
-                  const active = s === speed
-                  return (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => setSpeed(s)}
-                      aria-pressed={active}
-                      className={cn(
-                        "rounded-lg border px-3 py-1.5 text-sm transition-colors",
-                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        active
-                          ? "border-primary bg-secondary font-medium text-foreground"
-                          : "border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground",
-                      )}
-                    >
-                      {s}x
-                    </button>
-                  )
-                })}
-              </div>
-
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-5">
-                <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    checked={autoPlay}
-                    onChange={(e) => setAutoPlay(e.target.checked)}
-                    className="size-4 accent-primary"
-                  />
-                  Auto play
-                </label>
-                <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    checked={autoRecord}
-                    onChange={(e) => setAutoRecord(e.target.checked)}
-                    disabled={!micSupported}
-                    className="size-4 accent-primary"
-                  />
-                  Auto record
-                </label>
-              </div>
-
-              <p className="mt-5 text-sm text-muted-foreground">
-                {supported
-                  ? "Listen carefully, then tap the mic and repeat out loud."
-                  : "Audio isn't supported in this browser. Try Chrome, Edge, or Safari."}
-              </p>
             </div>
 
-            {/* Actions */}
-            <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Button type="button" variant="secondary" size="lg" onClick={handleResetWorkout} className="gap-2">
-                <RotateCcw className="size-4" aria-hidden="true" />
-                Reset Workout
+            {/* Footer actions — subtle Reset, primary Next/Finish with integrated countdown */}
+            <div className="mt-10 flex items-center justify-between gap-3">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleResetWorkout}
+                className="gap-1.5 text-muted-foreground hover:text-foreground"
+              >
+                <RotateCcw className="size-3.5" aria-hidden="true" />
+                Reset
               </Button>
-              <Button type="button" size="lg" onClick={handleNextOrFinish} className="gap-2">
-                {isLastItem ? (
-                  <>
-                    Finish Workout
-                    <CheckCircle2 className="size-4" aria-hidden="true" />
-                  </>
-                ) : (
-                  <>
-                    Next Item
-                    <ArrowRight className="size-4" aria-hidden="true" />
-                  </>
-                )}
-              </Button>
+
+              <div className="flex items-center gap-2">
+                {isNextCountdown ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="default"
+                    onClick={cancelCountdown}
+                    className="gap-1 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="size-3.5" aria-hidden="true" />
+                    Stay
+                  </Button>
+                ) : null}
+
+                <Button
+                  type="button"
+                  size="lg"
+                  onClick={handleNextOrFinish}
+                  className="relative min-w-36 overflow-hidden px-5"
+                >
+                  {isNextCountdown ? (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 left-0 bg-primary-foreground/25 transition-[width] duration-75 ease-linear motion-reduce:transition-none"
+                      style={{ width: `${countdownProgress}%` }}
+                    />
+                  ) : null}
+                  <span className="relative z-10 inline-flex items-center gap-2">
+                    {isNextCountdown
+                      ? `${isLastItem ? "Finish" : "Next"} in ${countdownSeconds}s`
+                      : isLastItem
+                        ? "Finish"
+                        : "Next"}
+                    {isLastItem ? (
+                      <CheckCircle2 className="size-4" aria-hidden="true" />
+                    ) : (
+                      <ArrowRight className="size-4" aria-hidden="true" />
+                    )}
+                  </span>
+                </Button>
+              </div>
             </div>
           </section>
+
+          {/* Quiet playback settings strip below the focus card */}
+          <div className="mt-5 flex w-full flex-col items-center justify-between gap-3 sm:flex-row">
+            <div
+              className="inline-flex items-center rounded-lg border border-border bg-card/60 p-0.5"
+              role="group"
+              aria-label="Playback speed"
+            >
+              {SPEEDS.map((s) => {
+                const active = s === speed
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setSpeed(s)}
+                    aria-pressed={active}
+                    className={cn(
+                      "rounded-md px-2.5 py-1 text-xs transition-colors",
+                      active
+                        ? "bg-secondary font-medium text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {s}x
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-4">
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
+                <input
+                  type="checkbox"
+                  checked={autoPlay}
+                  onChange={(e) => setAutoPlay(e.target.checked)}
+                  className="size-3.5 accent-primary"
+                />
+                Auto play
+              </label>
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
+                <input
+                  type="checkbox"
+                  checked={autoRecord}
+                  onChange={(e) => setAutoRecord(e.target.checked)}
+                  disabled={!micSupported}
+                  className="size-3.5 accent-primary"
+                />
+                Auto record
+              </label>
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
+                <input
+                  type="checkbox"
+                  checked={autoAdvance}
+                  onChange={(e) => setAutoAdvance(e.target.checked)}
+                  className="size-3.5 accent-primary"
+                />
+                Auto next
+              </label>
+            </div>
+          </div>
         </>
       ) : null}
     </main>
