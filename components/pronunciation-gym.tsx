@@ -21,6 +21,8 @@ import { evaluatePronunciation, type EvaluationResult } from "@/lib/pronunciatio
 import { loadScoreStore, recordItemScore, recordLastVisitedSound, type ScoreStore } from "@/lib/score-storage"
 import { families } from "@/lib/pronunciation-data"
 import { AddToPlaylistButton } from "@/components/playlist-builder-dialog"
+import { LanguagePicker } from "@/components/language-picker"
+import { getFamilyText, useI18n } from "@/lib/i18n"
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5] as const
 const ADVANCE_MS_GREAT = 2500
@@ -44,6 +46,7 @@ type PronunciationGymProps = {
 }
 
 export function PronunciationGym({ familyId, initialSymbol, onBack }: PronunciationGymProps) {
+  const { messages, t } = useI18n()
   const family = useMemo(() => families.find((f) => f.id === familyId) ?? families[0], [familyId])
   const initialIndex = Math.max(
     0,
@@ -80,6 +83,7 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
     micLevel,
     micSupported,
     micError,
+    micErrorCode,
     recordingUrl,
     startRecording,
     stopRecording,
@@ -294,11 +298,14 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
     ? Math.min(100, Math.max(0, ((countdown.totalMs - countdown.remainingMs) / countdown.totalMs) * 100))
     : 0
 
+  const familyText = getFamilyText(messages, family.id, family.name, family.description)
+  const localizedMicError = micErrorCode ? messages.mic[micErrorCode] : micError
+
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col items-center px-4 py-6 sm:py-10">
       <header className="w-full">
         {/* Top bar */}
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => {
@@ -309,10 +316,13 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
             className="inline-flex items-center gap-1.5 rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
-            All sounds
+            {messages.common.allSounds}
           </button>
-          <div data-tour="add-to-playlist">
-            <AddToPlaylistButton familyId={family.id} symbol={phoneme.symbol} />
+          <div className="flex items-center gap-2">
+            <LanguagePicker />
+            <div data-tour="add-to-playlist">
+              <AddToPlaylistButton familyId={family.id} symbol={phoneme.symbol} />
+            </div>
           </div>
         </div>
 
@@ -320,7 +330,7 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
         <div className="mt-5 flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-2.5">
             <h1 className="font-mono text-2xl font-bold tracking-tight sm:text-3xl">/{phoneme.symbol}/</h1>
-            <span className="text-sm text-muted-foreground">{family.name}</span>
+            <span className="text-sm text-muted-foreground">{familyText.name}</span>
           </div>
           {phoneme.youtubeId ? (
             <a
@@ -329,7 +339,7 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
-              Watch lesson
+              {messages.gym.watchLesson}
               <ExternalLink className="size-3" aria-hidden="true" />
             </a>
           ) : null}
@@ -337,7 +347,7 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
       </header>
 
       {/* Slim single-row sibling sound switcher */}
-      <section aria-label="Choose a phonetic symbol" className="mt-4 w-full">
+      <section aria-label={messages.gym.chooseSymbolAria} className="mt-4 w-full">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {family.symbols.map((s, index) => {
             const active = index === symbolIndex
@@ -383,7 +393,7 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
           <Loader2 className="size-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
           <div className="flex-1">
             <div className="flex items-center justify-between">
-              <span>Loading speech recognition model…</span>
+              <span>{messages.common.loadingSpeechModel}</span>
               <span className="font-mono font-medium text-foreground">{modelProgress}%</span>
             </div>
             <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-muted">
@@ -396,12 +406,12 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
         </div>
       ) : modelStatus === "error" ? (
         <p className="mt-4 w-full rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-center text-xs text-destructive">
-          Speech model unavailable ({modelError}). Listen-only mode is still active.
+          {t(messages.common.speechModelUnavailable, { error: modelError ?? "" })}
         </p>
       ) : null}
 
       {/* Slim progress indicator */}
-      <section className="mt-6 w-full" aria-label="Practice progress">
+      <section className="mt-6 w-full" aria-label={messages.gym.practiceProgressAria}>
         <div className="flex items-center gap-3">
           <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
             <div
@@ -423,9 +433,12 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
         <div className="flex flex-col items-center text-center">
           {/* Quiet item metadata */}
           <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
-            {item.type}
+            {item.type === "word" ? messages.common.word : messages.common.sentence}
             {savedItemScore ? (
-              <span className="font-normal tracking-normal"> · Best {savedItemScore.bestScore}%</span>
+              <span className="font-normal tracking-normal">
+                {" "}
+                · {t(messages.common.best, { score: savedItemScore.bestScore })}
+              </span>
             ) : null}
           </p>
 
@@ -449,7 +462,7 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
                 onClick={handlePlay}
                 disabled={!supported}
                 data-tour="listen-button"
-                aria-label={speaking ? "Stop audio" : "Play audio"}
+                aria-label={speaking ? messages.common.stopAudioAria : messages.common.playAudioAria}
                 className={cn(
                   "flex size-16 items-center justify-center rounded-full text-primary-foreground transition-transform",
                   "bg-primary hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50",
@@ -461,7 +474,9 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
                   <Play className="ml-0.5 size-7" aria-hidden="true" />
                 )}
               </button>
-              <span className="text-xs text-muted-foreground">{speaking ? "Stop" : "Listen"}</span>
+              <span className="text-xs text-muted-foreground">
+                {speaking ? messages.common.stop : messages.common.listen}
+              </span>
             </div>
 
             <div className="flex flex-col items-center gap-2">
@@ -486,10 +501,10 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
                   aria-pressed={recording}
                   aria-label={
                     evaluating
-                      ? "Evaluating pronunciation"
+                      ? messages.common.evaluatingAria
                       : recording
-                        ? "Stop recording"
-                        : "Record your pronunciation"
+                        ? messages.common.stopRecordingAria
+                        : messages.common.recordPronunciationAria
                   }
                   className={cn(
                     "relative flex size-16 items-center justify-center rounded-full border transition-all",
@@ -514,15 +529,21 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
                   recording ? "font-medium text-destructive" : "text-muted-foreground",
                 )}
               >
-                {evaluating ? "Scoring…" : recording ? "Tap to stop" : "Speak"}
+                {evaluating
+                  ? messages.common.scoring
+                  : recording
+                    ? messages.common.tapToStop
+                    : messages.common.speak}
               </span>
             </div>
           </div>
 
-          {micError ? <p className="mt-4 text-xs text-destructive">{micError}</p> : null}
+          {localizedMicError ? (
+            <p className="mt-4 text-xs text-destructive">{localizedMicError}</p>
+          ) : null}
           {!supported ? (
             <p className="mt-4 text-xs text-muted-foreground">
-              Audio isn&apos;t supported in this browser. Try Chrome, Edge, or Safari.
+              {messages.common.browserAudioUnsupported}
             </p>
           ) : null}
 
@@ -530,7 +551,10 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
           {evaluation ? (
             <div className="mt-7 w-full rounded-xl border border-border bg-background/60 p-4 text-left">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1" aria-label={`Rated ${evaluation.stars} out of 5 stars`}>
+                <div
+                  className="flex items-center gap-1"
+                  aria-label={t(messages.common.ratedOutOfFive, { stars: evaluation.stars })}
+                >
                   {[1, 2, 3, 4, 5].map((n) => (
                     <Star
                       key={n}
@@ -554,7 +578,11 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
                           : "bg-destructive/15 text-destructive",
                     )}
                   >
-                    {evaluation.verdict === "great" ? "Great" : evaluation.verdict === "close" ? "Close" : "Try again"}
+                    {evaluation.verdict === "great"
+                      ? messages.common.great
+                      : evaluation.verdict === "close"
+                        ? messages.common.closeScore
+                        : messages.common.tryAgain}
                   </span>
                   {recordingUrl ? (
                     <button
@@ -563,7 +591,7 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
                       className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
                     >
                       <Volume2 className="size-3" aria-hidden="true" />
-                      {playingUserAudio ? "Stop" : "My audio"}
+                      {playingUserAudio ? messages.common.stop : messages.common.myAudio}
                     </button>
                   ) : null}
                 </div>
@@ -571,17 +599,27 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
 
               {evaluation.transcript ? (
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Heard: <span className="font-medium text-foreground">“{evaluation.transcript}”</span>
+                  {messages.common.heard}{" "}
+                  <span className="font-medium text-foreground">“{evaluation.transcript}”</span>
                 </p>
               ) : null}
-              <p className="mt-1 text-sm text-foreground">{evaluation.feedback}</p>
+              <p className="mt-1 text-sm text-foreground">
+                {t(messages.score[evaluation.feedbackKey], evaluation.feedbackParams)}
+              </p>
               {evaluation.verdict !== "great" && attempts < MAX_RETRY_ATTEMPTS ? (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
                   <span className="text-xs text-muted-foreground">
-                    Attempt {attempts} of {MAX_RETRY_ATTEMPTS}
+                    {t(messages.gym.attemptStatus, { attempt: attempts, max: MAX_RETRY_ATTEMPTS })}
+                    {" · "}
                     {isRetryCountdown
-                      ? ` · Replaying & recording in ${countdownSeconds}s`
-                      : ` · ${MAX_RETRY_ATTEMPTS - attempts} ${MAX_RETRY_ATTEMPTS - attempts === 1 ? "try" : "tries"} left`}
+                      ? t(messages.gym.replayingIn, { seconds: countdownSeconds })
+                      : t(messages.gym.triesLeft, {
+                          left: MAX_RETRY_ATTEMPTS - attempts,
+                          unit:
+                            MAX_RETRY_ATTEMPTS - attempts === 1
+                              ? messages.common.trySingular
+                              : messages.common.tryPlural,
+                        })}
                   </span>
                   <div className="flex items-center gap-1.5">
                     {isRetryCountdown ? (
@@ -590,7 +628,7 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
                         onClick={cancelCountdown}
                         className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                       >
-                        Pause
+                        {messages.common.pause}
                       </button>
                     ) : null}
                     <button
@@ -606,7 +644,9 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
                         />
                       ) : null}
                       <span className="relative z-10">
-                        {isRetryCountdown ? `Retry in ${countdownSeconds}s` : "Retry now"}
+                        {isRetryCountdown
+                          ? t(messages.gym.retryIn, { seconds: countdownSeconds })
+                          : messages.common.retryNow}
                       </span>
                     </button>
                   </div>
@@ -625,7 +665,7 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
             className="gap-1.5 text-muted-foreground hover:text-foreground"
           >
             <RotateCcw className="size-3.5" aria-hidden="true" />
-            Reset
+            {messages.common.reset}
           </Button>
 
           <div className="flex items-center gap-2">
@@ -637,7 +677,7 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
                 className="gap-1 text-muted-foreground hover:text-foreground"
               >
                 <X className="size-3.5" aria-hidden="true" />
-                Stay
+                {messages.common.stay}
               </Button>
             ) : null}
 
@@ -655,10 +695,10 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
               ) : null}
               <span className="relative z-10 inline-flex items-center gap-2">
                 {isNextCountdown
-                  ? `Next in ${countdownSeconds}s`
+                  ? t(messages.gym.nextIn, { seconds: countdownSeconds })
                   : isLastItem
-                    ? "Start over"
-                    : "Next"}
+                    ? messages.gym.startOver
+                    : messages.common.next}
                 {isLastItem && !isNextCountdown ? (
                   <RotateCcw className="size-4" aria-hidden="true" />
                 ) : (
@@ -678,7 +718,7 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
         <div
           className="inline-flex items-center rounded-lg border border-border bg-card/60 p-0.5"
           role="group"
-          aria-label="Playback speed"
+          aria-label={messages.common.playbackSpeed}
         >
           {SPEEDS.map((s) => {
             const active = s === speed
@@ -709,7 +749,7 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
               onChange={(e) => setAutoPlay(e.target.checked)}
               className="size-3.5 accent-primary"
             />
-            Auto play
+            {messages.common.autoPlay}
           </label>
           <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
             <input
@@ -719,7 +759,7 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
               disabled={!micSupported}
               className="size-3.5 accent-primary"
             />
-            Auto record
+            {messages.common.autoRecord}
           </label>
           <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
             <input
@@ -728,7 +768,7 @@ export function PronunciationGym({ familyId, initialSymbol, onBack }: Pronunciat
               onChange={(e) => setAutoAdvance(e.target.checked)}
               className="size-3.5 accent-primary"
             />
-            Auto next
+            {messages.common.autoNext}
           </label>
         </div>
       </div>

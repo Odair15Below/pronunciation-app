@@ -14,6 +14,8 @@ import {
   X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { LanguagePicker } from "@/components/language-picker"
+import { useI18n } from "@/lib/i18n"
 import {
   markWelcomeIntroSeen,
   WELCOME_INTRO_CARDS,
@@ -30,6 +32,9 @@ export type WelcomeIntroProps = {
 const SWIPE_THRESHOLD_PX = 45
 
 function CardVisual({ id }: { id: WelcomeIntroCardId }) {
+  const { messages } = useI18n()
+  const v = messages.intro.visuals
+
   switch (id) {
     case "pronunciation":
       return (
@@ -37,7 +42,7 @@ function CardVisual({ id }: { id: WelcomeIntroCardId }) {
           <div className="flex flex-1 flex-col items-center rounded-xl border border-primary/40 bg-card px-3 py-3 shadow-xs">
             <span className="font-mono text-2xl font-bold leading-none text-primary">/iː/</span>
             <span className="mt-1.5 text-xs font-medium text-foreground">sheep</span>
-            <span className="mt-1 text-[0.65rem] text-muted-foreground">long vowel</span>
+            <span className="mt-1 text-[0.65rem] text-muted-foreground">{v.longVowel}</span>
           </div>
 
           <div
@@ -50,7 +55,7 @@ function CardVisual({ id }: { id: WelcomeIntroCardId }) {
           <div className="flex flex-1 flex-col items-center rounded-xl border border-border bg-card px-3 py-3 shadow-xs">
             <span className="font-mono text-2xl font-bold leading-none text-foreground">/ɪ/</span>
             <span className="mt-1.5 text-xs font-medium text-foreground">ship</span>
-            <span className="mt-1 text-[0.65rem] text-muted-foreground">short vowel</span>
+            <span className="mt-1 text-[0.65rem] text-muted-foreground">{v.shortVowel}</span>
           </div>
         </div>
       )
@@ -61,17 +66,17 @@ function CardVisual({ id }: { id: WelcomeIntroCardId }) {
           <div className="flex w-full items-center justify-center gap-2">
             <div className="flex flex-1 flex-col items-center gap-1.5 rounded-xl border border-border bg-card px-2 py-2.5">
               <Volume2 className="size-4 text-primary" aria-hidden="true" />
-              <span className="text-[0.7rem] font-medium text-foreground">Listen</span>
+              <span className="text-[0.7rem] font-medium text-foreground">{v.listen}</span>
             </div>
             <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <div className="flex flex-1 flex-col items-center gap-1.5 rounded-xl border border-primary/50 bg-primary/10 px-2 py-2.5">
               <Repeat className="size-4 text-primary" aria-hidden="true" />
-              <span className="text-[0.7rem] font-semibold text-foreground">Repeat</span>
+              <span className="text-[0.7rem] font-semibold text-foreground">{v.repeat}</span>
             </div>
             <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <div className="flex flex-1 flex-col items-center gap-1.5 rounded-xl border border-border bg-card px-2 py-2.5">
               <Check className="size-4 text-emerald-500" aria-hidden="true" />
-              <span className="text-[0.7rem] font-medium text-foreground">Lock in</span>
+              <span className="text-[0.7rem] font-medium text-foreground">{v.lockIn}</span>
             </div>
           </div>
 
@@ -93,7 +98,7 @@ function CardVisual({ id }: { id: WelcomeIntroCardId }) {
       return (
         <div className="flex w-full flex-col gap-3">
           <div className="flex items-center gap-2.5 rounded-lg border border-border bg-card/60 px-3 py-2">
-            <span className="w-14 shrink-0 text-[0.65rem] font-medium text-muted-foreground">Before</span>
+            <span className="w-16 shrink-0 text-[0.65rem] font-medium text-muted-foreground">{v.before}</span>
             <div className="flex flex-1 items-center gap-1.5" aria-hidden="true">
               <span className="h-2 w-6 rounded-full bg-muted-foreground/30" />
               <span className="h-2 w-2 rounded-full bg-muted-foreground/20" />
@@ -104,7 +109,7 @@ function CardVisual({ id }: { id: WelcomeIntroCardId }) {
           </div>
 
           <div className="flex items-center gap-2.5 rounded-lg border border-primary/40 bg-card px-3 py-2 shadow-xs">
-            <span className="w-14 shrink-0 text-[0.65rem] font-semibold text-primary">With habit</span>
+            <span className="w-16 shrink-0 text-[0.65rem] font-semibold text-primary">{v.withHabit}</span>
             <svg
               viewBox="0 0 180 24"
               className="h-6 flex-1 text-primary"
@@ -123,7 +128,7 @@ function CardVisual({ id }: { id: WelcomeIntroCardId }) {
           <div className="flex justify-center">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-0.5 text-[0.65rem] font-medium text-secondary-foreground">
               <Sparkles className="size-3 text-primary" aria-hidden="true" />
-              Smooth, natural flow
+              {v.smoothFlow}
             </span>
           </div>
         </div>
@@ -145,12 +150,12 @@ function CardVisual({ id }: { id: WelcomeIntroCardId }) {
                 <span className="ml-1.5 text-xs font-semibold text-foreground">94%</span>
               </div>
               <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[0.65rem] font-medium text-emerald-600 dark:text-emerald-400">
-                Great
+                {v.great}
               </span>
             </div>
             <div className="mt-2 flex items-center justify-between gap-2 text-[0.7rem] text-muted-foreground">
               <span>
-                Heard: <span className="font-medium text-foreground">“sheep”</span>
+                {v.heardPrefix} <span className="font-medium text-foreground">“sheep”</span>
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 font-mono text-[0.65rem] text-secondary-foreground">
                 <Mic className="size-2.5" aria-hidden="true" />
@@ -162,7 +167,7 @@ function CardVisual({ id }: { id: WelcomeIntroCardId }) {
           <div className="flex justify-center">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-0.5 text-[0.65rem] font-medium text-secondary-foreground">
               <ShieldCheck className="size-3 text-primary" aria-hidden="true" />
-              100% private · on-device
+              {v.onDevice}
             </span>
           </div>
         </div>
@@ -198,7 +203,7 @@ function CardVisual({ id }: { id: WelcomeIntroCardId }) {
           <div className="flex justify-center pt-0.5">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-[0.65rem] font-semibold text-primary">
               <Flame className="size-3" aria-hidden="true" />
-              5 min / day
+              {v.perDay}
             </span>
           </div>
         </div>
@@ -207,6 +212,7 @@ function CardVisual({ id }: { id: WelcomeIntroCardId }) {
 }
 
 export function WelcomeIntro({ open, onOpenChange, onStartTour }: WelcomeIntroProps) {
+  const { messages, t } = useI18n()
   const [cardIndex, setCardIndex] = useState(0)
   const [prevOpen, setPrevOpen] = useState(open)
 
@@ -319,19 +325,22 @@ export function WelcomeIntro({ open, onOpenChange, onStartTour }: WelcomeIntroPr
         onTouchEnd={handleTouchEnd}
         className="w-[min(28rem,calc(100vw-2rem))] max-h-[90svh] overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200"
       >
-        {/* Top bar: counter + Skip */}
-        <div className="flex items-center justify-between gap-3">
+        {/* Top bar: counter + Language picker + Skip */}
+        <div className="flex items-center justify-between gap-2">
           <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">
             {cardIndex + 1} / {totalCards}
           </span>
-          <button
-            type="button"
-            onClick={dismissIntro}
-            className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-          >
-            Skip
-            <X className="size-3.5" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <LanguagePicker />
+            <button
+              type="button"
+              onClick={dismissIntro}
+              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+            >
+              {messages.intro.skip}
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* Animated card body */}
@@ -347,28 +356,30 @@ export function WelcomeIntro({ open, onOpenChange, onStartTour }: WelcomeIntroPr
           {/* Copy block */}
           <div className="mt-5 text-center">
             <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-[0.7rem] font-semibold uppercase tracking-wide text-primary">
-              {card.eyebrow}
+              {messages.intro.cards[card.id].eyebrow}
             </span>
             <h2
               id={titleId}
               className="mt-2.5 text-balance text-xl font-bold tracking-tight text-foreground sm:text-2xl"
             >
-              {card.title}
+              {messages.intro.cards[card.id].title}
             </h2>
             <p
               id={descId}
               className="mt-2 text-pretty text-sm leading-relaxed text-muted-foreground"
             >
-              {card.description}
+              {messages.intro.cards[card.id].description}
             </p>
-            <p className="mt-3 text-xs font-medium text-foreground/80">{card.highlight}</p>
+            <p className="mt-3 text-xs font-medium text-foreground/80">
+              {messages.intro.cards[card.id].highlight}
+            </p>
           </div>
         </div>
 
         {/* Clickable progress dots */}
         <div
           className="mt-6 flex items-center justify-center gap-2"
-          aria-label="Introduction progress"
+          aria-label={messages.intro.progressAria}
         >
           {WELCOME_INTRO_CARDS.map((item, idx) => {
             const active = idx === cardIndex
@@ -377,7 +388,10 @@ export function WelcomeIntro({ open, onOpenChange, onStartTour }: WelcomeIntroPr
                 key={item.id}
                 type="button"
                 onClick={() => setCardIndex(idx)}
-                aria-label={`Go to card ${idx + 1} of ${totalCards}`}
+                aria-label={t(messages.intro.goToCardAria, {
+                  index: idx + 1,
+                  total: totalCards,
+                })}
                 aria-current={active ? "step" : undefined}
                 className={cn(
                   "h-2 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
@@ -400,7 +414,7 @@ export function WelcomeIntro({ open, onOpenChange, onStartTour }: WelcomeIntroPr
               className="w-full gap-2"
             >
               <Compass className="size-4" aria-hidden="true" />
-              Show me around
+              {messages.intro.showMeAround}
             </Button>
             <Button
               type="button"
@@ -409,7 +423,7 @@ export function WelcomeIntro({ open, onOpenChange, onStartTour }: WelcomeIntroPr
               onClick={dismissIntro}
               className="w-full gap-2"
             >
-              Start practicing
+              {messages.intro.startPracticing}
               <ArrowRight className="size-4" aria-hidden="true" />
             </Button>
             <button
@@ -418,7 +432,7 @@ export function WelcomeIntro({ open, onOpenChange, onStartTour }: WelcomeIntroPr
               className="mx-auto mt-1 inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
-              Back
+              {messages.common.back}
             </button>
           </div>
         ) : (
@@ -432,10 +446,10 @@ export function WelcomeIntro({ open, onOpenChange, onStartTour }: WelcomeIntroPr
               className={cn("gap-1", isFirst && "invisible")}
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
-              Back
+              {messages.common.back}
             </Button>
             <Button type="button" size="default" onClick={handleNext} className="gap-1.5 px-5">
-              Next
+              {messages.common.next}
               <ArrowRight className="size-4" aria-hidden="true" />
             </Button>
           </div>
@@ -452,6 +466,7 @@ export function IntroTriggerButton({
   onClick: () => void
   className?: string
 }) {
+  const { messages } = useI18n()
   return (
     <Button
       type="button"
@@ -464,7 +479,7 @@ export function IntroTriggerButton({
       )}
     >
       <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
-      <span>Intro</span>
+      <span>{messages.header.intro}</span>
     </Button>
   )
 }

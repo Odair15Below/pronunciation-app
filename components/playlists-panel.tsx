@@ -19,6 +19,7 @@ import {
   type SoundRef,
 } from "@/lib/playlists"
 import { PlaylistBuilderDialog } from "@/components/playlist-builder-dialog"
+import { getPlaylistText, useI18n } from "@/lib/i18n"
 
 const MASTERY_THRESHOLD = 85
 
@@ -62,6 +63,7 @@ function getPlaylistMastery(playlist: Playlist, scoreStore: ScoreStore) {
 }
 
 export function PlaylistsPanel({ scoreStore, onStartPlaylist }: PlaylistsPanelProps) {
+  const { messages, t } = useI18n()
   const [customPlaylists, setCustomPlaylists] = useState<CustomPlaylist[]>(() => loadCustomPlaylists())
   const [builderOpen, setBuilderOpen] = useState(false)
   const [builderInitial, setBuilderInitial] = useState<BuilderInitialState>(null)
@@ -93,20 +95,20 @@ export function PlaylistsPanel({ scoreStore, onStartPlaylist }: PlaylistsPanelPr
     if (hasWeakSpots && needsPractice) {
       return {
         playlist: needsPractice,
-        eyebrow: "Picked for you · Adaptive",
+        eyebrow: messages.playlists.pickedAdaptive,
       }
     }
     if (hasUnexplored && unexplored) {
       return {
         playlist: unexplored,
-        eyebrow: "Picked for you · Fresh Mix",
+        eyebrow: messages.playlists.pickedFreshMix,
       }
     }
     return {
       playlist: CURATED_PLAYLISTS[0],
-      eyebrow: "Picked for you · Contrast Drill",
+      eyebrow: messages.playlists.pickedContrastDrill,
     }
-  }, [hasUnexplored, hasWeakSpots, needsPractice, unexplored])
+  }, [hasUnexplored, hasWeakSpots, messages.playlists.pickedAdaptive, messages.playlists.pickedContrastDrill, messages.playlists.pickedFreshMix, needsPractice, unexplored])
 
   // Secondary sets grid: include Unexplored when Weak Spots took the spotlight, plus all curated sets
   const readySets = useMemo(() => {
@@ -141,7 +143,12 @@ export function PlaylistsPanel({ scoreStore, onStartPlaylist }: PlaylistsPanelPr
 
   const handleCustomizeCopy = (source: Playlist) => {
     setConfirmDeleteId(null)
-    const cloned = clonePlaylistToCustom(source)
+    const localized = getPlaylistText(messages, source)
+    const cloned = clonePlaylistToCustom({
+      ...source,
+      name: localized.name,
+      description: localized.description,
+    })
     setCustomPlaylists(loadCustomPlaylists())
     setBuilderInitial({
       id: cloned.id,
@@ -178,25 +185,24 @@ export function PlaylistsPanel({ scoreStore, onStartPlaylist }: PlaylistsPanelPr
 
   const spotlightItemCount = useMemo(() => buildPlaylistQueue(spotlight.playlist).length, [spotlight.playlist])
   const spotlightMinutes = estimateMinutes(spotlightItemCount)
+  const spotlightText = getPlaylistText(messages, spotlight.playlist)
 
   return (
     <div className="flex flex-col gap-7">
       {/* Compact Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Workouts</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            Short, hands-free drills built around tricky contrasts and your weak spots.
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{messages.playlists.title}</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">{messages.playlists.subtitle}</p>
         </div>
         <Button type="button" variant="outline" size="default" onClick={handleOpenNew} className="gap-1.5">
           <Plus className="size-4" aria-hidden="true" />
-          Build Custom
+          {messages.playlists.buildCustom}
         </Button>
       </div>
 
       {/* Spotlight Hero Card */}
-      <section aria-label="Recommended workout">
+      <section aria-label={messages.playlists.recommendedWorkout}>
         <div className="flex flex-col justify-between gap-5 rounded-2xl border border-primary/30 bg-card p-5 sm:flex-row sm:items-center sm:p-6">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-primary">
@@ -206,13 +212,19 @@ export function PlaylistsPanel({ scoreStore, onStartPlaylist }: PlaylistsPanelPr
               </span>
               <span className="text-muted-foreground">·</span>
               <span className="text-muted-foreground">
-                ~{spotlightMinutes} min · {spotlight.playlist.sounds.length}{" "}
-                {spotlight.playlist.sounds.length === 1 ? "sound" : "sounds"}
+                {t(messages.playlists.approxMeta, {
+                  minutes: spotlightMinutes,
+                  count: spotlight.playlist.sounds.length,
+                  unit:
+                    spotlight.playlist.sounds.length === 1
+                      ? messages.common.soundSingular
+                      : messages.common.soundPlural,
+                })}
               </span>
             </div>
 
-            <h2 className="mt-1.5 text-xl font-bold tracking-tight sm:text-2xl">{spotlight.playlist.name}</h2>
-            <p className="mt-1 max-w-xl text-sm text-muted-foreground">{spotlight.playlist.description}</p>
+            <h2 className="mt-1.5 text-xl font-bold tracking-tight sm:text-2xl">{spotlightText.name}</h2>
+            <p className="mt-1 max-w-xl text-sm text-muted-foreground">{spotlightText.description}</p>
 
             <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
               {spotlight.playlist.sounds.map((ref) => {
@@ -251,7 +263,7 @@ export function PlaylistsPanel({ scoreStore, onStartPlaylist }: PlaylistsPanelPr
               className="gap-2 px-5"
             >
               <Play className="size-3.5 fill-current" aria-hidden="true" />
-              Start Drill
+              {messages.playlists.startDrill}
             </Button>
             <Button
               type="button"
@@ -261,7 +273,7 @@ export function PlaylistsPanel({ scoreStore, onStartPlaylist }: PlaylistsPanelPr
               className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
             >
               <Copy className="size-3.5" aria-hidden="true" />
-              Customize copy
+              {messages.playlists.customizeCopy}
             </Button>
           </div>
         </div>
@@ -272,10 +284,13 @@ export function PlaylistsPanel({ scoreStore, onStartPlaylist }: PlaylistsPanelPr
         <section aria-labelledby="playlists-custom-heading">
           <div className="mb-3 flex items-baseline justify-between gap-3">
             <h2 id="playlists-custom-heading" className="text-base font-semibold tracking-tight sm:text-lg">
-              Your Mixes
+              {messages.playlists.yourMixes}
             </h2>
             <span className="font-mono text-xs text-muted-foreground">
-              {customPlaylists.length} {customPlaylists.length === 1 ? "mix" : "mixes"}
+              {customPlaylists.length}{" "}
+              {customPlaylists.length === 1
+                ? messages.common.mixSingular
+                : messages.common.mixPlural}
             </span>
           </div>
 
@@ -301,20 +316,22 @@ export function PlaylistsPanel({ scoreStore, onStartPlaylist }: PlaylistsPanelPr
                     cornerActions={
                       isConfirming ? (
                         <div className="flex items-center gap-1 rounded-lg border border-destructive/30 bg-background/95 px-2 py-1 shadow-xs">
-                          <span className="mr-1 text-[0.7rem] font-medium text-destructive">Delete?</span>
+                          <span className="mr-1 text-[0.7rem] font-medium text-destructive">
+                            {messages.playlists.deleteConfirm}
+                          </span>
                           <button
                             type="button"
                             onClick={() => handleConfirmDelete(playlist.id)}
                             className="rounded px-1.5 py-0.5 text-[0.7rem] font-semibold text-destructive transition-colors hover:bg-destructive/15"
                           >
-                            Yes
+                            {messages.common.yes}
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
                             className="rounded px-1.5 py-0.5 text-[0.7rem] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                           >
-                            No
+                            {messages.common.no}
                           </button>
                         </div>
                       ) : (
@@ -322,8 +339,8 @@ export function PlaylistsPanel({ scoreStore, onStartPlaylist }: PlaylistsPanelPr
                           <button
                             type="button"
                             onClick={() => handleOpenEdit(playlist)}
-                            aria-label={`Edit ${playlist.name}`}
-                            title="Edit mix"
+                            aria-label={t(messages.playlists.editAria, { name: playlist.name })}
+                            title={messages.playlists.editMix}
                             className="flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-background/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <Pencil className="size-3.5" aria-hidden="true" />
@@ -331,8 +348,8 @@ export function PlaylistsPanel({ scoreStore, onStartPlaylist }: PlaylistsPanelPr
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(playlist.id)}
-                            aria-label={`Delete ${playlist.name}`}
-                            title="Delete mix"
+                            aria-label={t(messages.playlists.deleteAria, { name: playlist.name })}
+                            title={messages.playlists.deleteMix}
                             className="flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <Trash2 className="size-3.5" aria-hidden="true" />
@@ -352,14 +369,20 @@ export function PlaylistsPanel({ scoreStore, onStartPlaylist }: PlaylistsPanelPr
       <section aria-labelledby="playlists-ready-heading">
         <div className="mb-3 flex items-baseline justify-between gap-3">
           <h2 id="playlists-ready-heading" className="text-base font-semibold tracking-tight sm:text-lg">
-            Ready-to-Play Sets
+            {messages.playlists.readyToPlaySets}
           </h2>
-          <span className="font-mono text-xs text-muted-foreground">{readySets.length} workouts</span>
+          <span className="font-mono text-xs text-muted-foreground">
+            {readySets.length}{" "}
+            {readySets.length === 1
+              ? messages.common.workoutSingular
+              : messages.common.workoutPlural}
+          </span>
         </div>
 
         <ul className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           {readySets.map((playlist) => {
             const itemCount = buildPlaylistQueue(playlist).length
+            const localizedName = getPlaylistText(messages, playlist).name
             return (
               <li key={playlist.id}>
                 <WorkoutBentoCard
@@ -372,8 +395,8 @@ export function PlaylistsPanel({ scoreStore, onStartPlaylist }: PlaylistsPanelPr
                     <button
                       type="button"
                       onClick={() => handleCustomizeCopy(playlist)}
-                      aria-label={`Customize a copy of ${playlist.name}`}
-                      title="Customize a copy"
+                      aria-label={t(messages.playlists.customizeCopyAria, { name: localizedName })}
+                      title={messages.playlists.customizeCopyTitle}
                       className="flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-background/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <Copy className="size-3.5" aria-hidden="true" />
@@ -397,14 +420,14 @@ export function PlaylistsPanel({ scoreStore, onStartPlaylist }: PlaylistsPanelPr
                     <Plus className="size-4" aria-hidden="true" />
                   </span>
                   <h3 className="mt-3 text-base font-semibold tracking-tight text-foreground">
-                    Build Your Own Mix
+                    {messages.playlists.buildOwnMixTitle}
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    Combine any vowels or consonants you want to drill back-to-back into a custom set.
+                    {messages.playlists.buildOwnMixDesc}
                   </p>
                 </div>
                 <span className="mt-4 text-xs font-medium text-primary group-hover:underline">
-                  Choose sounds →
+                  {messages.playlists.chooseSounds}
                 </span>
               </button>
             </li>
@@ -437,8 +460,10 @@ function WorkoutBentoCard({
   onLaunch: () => void
   cornerActions?: React.ReactNode
 }) {
+  const { messages, t } = useI18n()
   const minutes = estimateMinutes(itemCount)
   const mastery = getPlaylistMastery(playlist, scoreStore)
+  const playlistText = getPlaylistText(messages, playlist)
   const previewSounds = playlist.sounds.slice(0, 4)
   const extraCount = Math.max(0, playlist.sounds.length - previewSounds.length)
 
@@ -454,21 +479,27 @@ function WorkoutBentoCard({
           <div className="pr-16">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-base font-semibold tracking-tight text-foreground transition-colors group-hover:text-primary">
-                {playlist.name}
+                {playlistText.name}
               </h3>
-              {playlist.kind === "smart" && playlist.badge ? (
+              {playlist.kind === "smart" && playlistText.badge ? (
                 <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[0.65rem] font-medium text-primary">
-                  {playlist.badge}
+                  {playlistText.badge}
                 </span>
               ) : null}
             </div>
 
             {!empty ? (
               <p className="mt-1 text-xs text-muted-foreground">
-                ~{minutes} min · {mastery.mastered}/{mastery.total} mastered
+                {t(messages.playlists.masteredCardMeta, {
+                  minutes,
+                  mastered: mastery.mastered,
+                  total: mastery.total,
+                })}
               </p>
             ) : (
-              <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">No sounds selected — tap to edit</p>
+              <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                {messages.playlists.emptySelection}
+              </p>
             )}
           </div>
 
@@ -484,9 +515,9 @@ function WorkoutBentoCard({
             </div>
           ) : null}
 
-          {playlist.description ? (
+          {playlistText.description ? (
             <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-              {playlist.description}
+              {playlistText.description}
             </p>
           ) : null}
         </div>
@@ -495,7 +526,7 @@ function WorkoutBentoCard({
         <div className="mt-4 flex w-full items-end justify-between gap-3 pt-1">
           {empty ? (
             <span className="text-xs text-muted-foreground">
-              {playlist.emptyHint ?? "Tap to pick sounds for this mix."}
+              {playlistText.emptyHint ?? messages.playlists.emptyHintFallback}
             </span>
           ) : (
             <div className="flex flex-wrap items-center gap-1.5">

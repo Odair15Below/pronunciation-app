@@ -2,6 +2,8 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { ArrowLeft, ArrowRight, Check, Compass, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { markTourCompleted, TOUR_STEPS, type TourScreen } from "@/lib/onboarding-tour"
+import { useI18n } from "@/lib/i18n"
+import type { TourStepId } from "@/lib/i18n/types"
 import { cn } from "@/lib/utils"
 
 export type OnboardingTourProps = {
@@ -60,6 +62,7 @@ export function OnboardingTour({
   onEnsureSampleGymSound,
   onRestoreAfterTour,
 }: OnboardingTourProps) {
+  const { messages, t } = useI18n()
   const [stepIndex, setStepIndex] = useState(0)
   const [prevOpen, setPrevOpen] = useState(open)
   const [targetRect, setTargetRect] = useState<Rect | null>(null)
@@ -419,14 +422,14 @@ export function OnboardingTour({
         {/* Header: Step badge & Close button */}
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center rounded-full bg-primary/12 px-2.5 py-0.5 font-mono text-xs font-medium text-primary">
-            Step {stepIndex + 1} of {totalSteps}
+            {t(messages.tour.stepOf, { current: stepIndex + 1, total: totalSteps })}
           </span>
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
             onClick={closeTour}
-            aria-label="Skip and close tour"
+            aria-label={messages.tour.skipAndCloseAria}
             className="rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <X className="size-4" aria-hidden="true" />
@@ -436,10 +439,10 @@ export function OnboardingTour({
         {/* Step Content */}
         <div className="mt-3" aria-live="polite">
           <h2 id={titleId} className="text-base font-semibold tracking-tight text-foreground">
-            {step.title}
+            {messages.tour.steps[step.id as TourStepId]?.title ?? step.title}
           </h2>
           <p id={descId} className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-            {step.description}
+            {messages.tour.steps[step.id as TourStepId]?.description ?? step.description}
           </p>
         </div>
 
@@ -473,7 +476,7 @@ export function OnboardingTour({
             onClick={closeTour}
             className="text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            Skip
+            {messages.tour.skip}
           </Button>
 
           <div className="flex items-center gap-2">
@@ -486,7 +489,7 @@ export function OnboardingTour({
               className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
-              Back
+              {messages.tour.back}
             </Button>
 
             <Button
@@ -498,12 +501,12 @@ export function OnboardingTour({
             >
               {isLastStep ? (
                 <>
-                  Finish
+                  {messages.tour.finish}
                   <Check className="size-3.5" aria-hidden="true" />
                 </>
               ) : (
                 <>
-                  Next
+                  {messages.tour.next}
                   <ArrowRight className="size-3.5" aria-hidden="true" />
                 </>
               )}
@@ -522,6 +525,7 @@ export function TourTriggerButton({
   onClick: () => void
   className?: string
 }) {
+  const { messages } = useI18n()
   return (
     <Button
       type="button"
@@ -534,7 +538,7 @@ export function TourTriggerButton({
       )}
     >
       <Compass className="size-3.5 text-primary" aria-hidden="true" />
-      <span>Take a tour</span>
+      <span>{messages.header.takeATour}</span>
     </Button>
   )
 }

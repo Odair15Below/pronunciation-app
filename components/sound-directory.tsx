@@ -30,6 +30,8 @@ import { useSpeech } from "@/lib/use-speech"
 import { PlaylistsPanel } from "@/components/playlists-panel"
 import { TourTriggerButton } from "@/components/onboarding-tour"
 import { IntroTriggerButton } from "@/components/welcome-intro"
+import { LanguagePicker } from "@/components/language-picker"
+import { getFamilyText, getPlaylistText, useI18n } from "@/lib/i18n"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -91,6 +93,7 @@ export function SoundDirectory({
   onStartIntro,
   onStartTour,
 }: SoundDirectoryProps) {
+  const { messages, t } = useI18n()
   const [scoreStore] = useState<ScoreStore>(() => loadScoreStore())
   const [lastVisited] = useState(() => loadLastVisitedSound())
   const [filter, setFilter] = useState<CategoryFilter>("all")
@@ -270,53 +273,61 @@ export function SoundDirectory({
   const recommendation = useMemo(() => {
     if (needsPracticePlaylist && needsPracticePlaylist.sounds.length > 0) {
       return {
-        eyebrow: "Adaptive Drill",
-        title: "Fix Weak Spots",
-        description: `Focus on ${needsPracticePlaylist.sounds.length} ${
-          needsPracticePlaylist.sounds.length === 1 ? "sound" : "sounds"
-        } currently under ${MASTERY_THRESHOLD}% until they click.`,
+        eyebrow: messages.home.adaptiveDrill,
+        title: messages.home.fixWeakSpots,
+        description: t(messages.home.fixWeakSpotsDesc, {
+          count: needsPracticePlaylist.sounds.length,
+          unit:
+            needsPracticePlaylist.sounds.length === 1
+              ? messages.common.soundSingular
+              : messages.common.soundPlural,
+          threshold: MASTERY_THRESHOLD,
+        }),
         playlist: needsPracticePlaylist,
-        ctaLabel: "Drill weak spots",
+        ctaLabel: messages.home.drillWeakSpots,
       }
     }
     if (stats.practicedCount === 0) {
+      const starterText = getPlaylistText(messages, starterPlaylist)
       return {
-        eyebrow: "Recommended Start",
-        title: starterPlaylist.name,
-        description:
-          "New to IPA symbols? Start with a short guided workout comparing held vs. short English vowels.",
+        eyebrow: messages.home.recommendedStart,
+        title: starterText.name,
+        description: messages.home.recommendedStartDesc,
         playlist: starterPlaylist,
-        ctaLabel: "Start 3-min workout",
+        ctaLabel: messages.home.startThreeMinWorkout,
       }
     }
     if (unexploredPlaylist && unexploredPlaylist.sounds.length > 0) {
       return {
-        eyebrow: "Fresh Mix",
-        title: "Explore New Sounds",
-        description: `Try ${unexploredPlaylist.sounds.length} sounds across the chart that you haven't recorded yet.`,
+        eyebrow: messages.home.freshMix,
+        title: messages.home.exploreNewSounds,
+        description: t(messages.home.exploreNewSoundsDesc, {
+          count: unexploredPlaylist.sounds.length,
+        }),
         playlist: unexploredPlaylist,
-        ctaLabel: "Start fresh mix",
+        ctaLabel: messages.home.startFreshMix,
       }
     }
+    const starterText = getPlaylistText(messages, starterPlaylist)
     return {
-      eyebrow: "Keep Sharp",
-      title: starterPlaylist.name,
-      description: "You've scored 85%+ across the chart! Keep your muscle memory sharp with minimal pairs.",
+      eyebrow: messages.home.keepSharp,
+      title: starterText.name,
+      description: messages.home.keepSharpDesc,
       playlist: starterPlaylist,
-      ctaLabel: "Start contrast drill",
+      ctaLabel: messages.home.startContrastDrill,
     }
-  }, [needsPracticePlaylist, starterPlaylist, stats.practicedCount, unexploredPlaylist])
+  }, [messages, needsPracticePlaylist, starterPlaylist, stats.practicedCount, t, unexploredPlaylist])
 
   const masteredPct = (stats.masteredCount / Math.max(1, stats.totalSounds)) * 100
   const needsWorkPct = (stats.needsWorkCount / Math.max(1, stats.totalSounds)) * 100
 
   const filterOptions: Array<{ id: CategoryFilter; label: string; count?: number }> = [
-    { id: "all", label: "All", count: stats.totalSounds },
-    { id: "vowels", label: "Vowels", count: 20 },
-    { id: "consonants", label: "Consonants", count: 24 },
-    { id: "pairs", label: "Tricky Pairs", count: contrasts.length },
+    { id: "all", label: messages.home.filterAll, count: stats.totalSounds },
+    { id: "vowels", label: messages.home.filterVowels, count: 20 },
+    { id: "consonants", label: messages.home.filterConsonants, count: 24 },
+    { id: "pairs", label: messages.home.filterPairs, count: contrasts.length },
     ...(stats.needsWorkCount > 0
-      ? [{ id: "needs-work" as const, label: "Needs Work", count: stats.needsWorkCount }]
+      ? [{ id: "needs-work" as const, label: messages.home.filterNeedsWork, count: stats.needsWorkCount }]
       : []),
   ]
 
@@ -330,13 +341,13 @@ export function SoundDirectory({
           <span className="flex size-8 items-center justify-center rounded-lg bg-primary/15 text-primary">
             <Volume2 className="size-4" aria-hidden="true" />
           </span>
-          <span className="text-base font-semibold tracking-tight">Pronunciation Gym</span>
+          <span className="text-base font-semibold tracking-tight">{messages.common.appName}</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="tablist"
-            aria-label="Practice mode"
+            aria-label={messages.header.practiceMode}
             data-tour="home-tabs"
             className="inline-flex items-center rounded-lg border border-border bg-card p-0.5"
           >
@@ -353,7 +364,7 @@ export function SoundDirectory({
               )}
             >
               <Volume2 className="size-3.5" aria-hidden="true" />
-              Sounds
+              {messages.common.sounds}
             </button>
             <button
               type="button"
@@ -368,11 +379,12 @@ export function SoundDirectory({
               )}
             >
               <ListMusic className="size-3.5" aria-hidden="true" />
-              Playlists
+              {messages.common.playlists}
             </button>
           </div>
 
           <div className="flex items-center gap-1.5">
+            <LanguagePicker />
             <IntroTriggerButton onClick={onStartIntro} />
             <TourTriggerButton onClick={onStartTour} />
           </div>
@@ -386,7 +398,7 @@ export function SoundDirectory({
       ) : (
         <div className="mt-6 flex flex-col gap-8">
           {/* Coach Hub Bento: Next Workout + Mastery Overview */}
-          <section aria-label="Practice overview" className="grid grid-cols-1 gap-4 md:grid-cols-12">
+          <section aria-label={messages.home.practiceOverview} className="grid grid-cols-1 gap-4 md:grid-cols-12">
             {/* Recommended Next Workout */}
             <div className="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 sm:p-6 md:col-span-7">
               <div>
@@ -440,7 +452,7 @@ export function SoundDirectory({
                     }}
                     className="gap-1.5 px-3.5"
                   >
-                    Continue
+                    {messages.home.continue}
                     <span className="font-mono font-semibold">/{continueTarget.symbol.symbol}/</span>
                     <ArrowRight className="size-3.5" aria-hidden="true" />
                   </Button>
@@ -454,7 +466,7 @@ export function SoundDirectory({
                     }}
                     className="gap-1.5 px-3.5"
                   >
-                    Try <span className="font-mono font-semibold">/iː/</span> (see)
+                    {messages.home.trySample} <span className="font-mono font-semibold">/iː/</span> (see)
                   </Button>
                 )}
               </div>
@@ -465,11 +477,12 @@ export function SoundDirectory({
               <div>
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                    Chart Mastery
+                    {messages.home.chartMastery}
                   </span>
                   {stats.practicedCount > 0 ? (
                     <span className="text-xs text-muted-foreground">
-                      Avg <span className="font-mono font-semibold text-foreground">{stats.avgScore}%</span>
+                      {messages.home.avg}{" "}
+                      <span className="font-mono font-semibold text-foreground">{stats.avgScore}%</span>
                     </span>
                   ) : null}
                 </div>
@@ -477,7 +490,10 @@ export function SoundDirectory({
                 <div className="mt-2 flex items-baseline gap-2">
                   <span className="text-3xl font-bold tracking-tight">{stats.masteredCount}</span>
                   <span className="text-sm text-muted-foreground">
-                    / {stats.totalSounds} mastered (≥{MASTERY_THRESHOLD}%)
+                    {t(messages.home.masteredOf, {
+                      total: stats.totalSounds,
+                      threshold: MASTERY_THRESHOLD,
+                    })}
                   </span>
                 </div>
 
@@ -485,7 +501,7 @@ export function SoundDirectory({
                 <div
                   className="mt-4 flex h-2 w-full overflow-hidden rounded-full bg-muted"
                   role="progressbar"
-                  aria-label="Chart mastery progress"
+                  aria-label={messages.home.chartMasteryProgress}
                   aria-valuenow={stats.masteredCount}
                   aria-valuemin={0}
                   aria-valuemax={stats.totalSounds}
@@ -507,7 +523,7 @@ export function SoundDirectory({
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="size-2 rounded-full bg-emerald-500" aria-hidden="true" />
-                    {stats.masteredCount} mastered
+                    {stats.masteredCount} {messages.common.mastered}
                   </span>
                   {stats.needsWorkCount > 0 ? (
                     <button
@@ -516,12 +532,17 @@ export function SoundDirectory({
                       className="inline-flex items-center gap-1.5 underline-offset-4 hover:text-foreground hover:underline"
                     >
                       <span className="size-2 rounded-full bg-amber-400" aria-hidden="true" />
-                      {stats.needsWorkCount} {stats.needsWorkCount === 1 ? "needs" : "need"} work
+                      {t(
+                        stats.needsWorkCount === 1
+                          ? messages.home.needsWorkSingular
+                          : messages.home.needsWorkPlural,
+                        { count: stats.needsWorkCount },
+                      )}
                     </button>
                   ) : (
                     <span className="inline-flex items-center gap-1.5">
                       <span className="size-2 rounded-full bg-muted-foreground/40" aria-hidden="true" />
-                      {stats.totalSounds - stats.practicedCount} unexplored
+                      {stats.totalSounds - stats.practicedCount} {messages.common.unexplored}
                     </span>
                   )}
                 </div>
@@ -529,14 +550,14 @@ export function SoundDirectory({
 
               <div className="mt-5 border-t border-border/60 pt-3 text-xs text-muted-foreground">
                 {stats.practicedCount === 0 ? (
-                  <span>Tap any speaker icon below to hear a sound before practicing.</span>
+                  <span>{messages.home.tapSpeakerHint}</span>
                 ) : (
                   <button
                     type="button"
                     onClick={() => onTabChange("playlists")}
                     className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    Browse all smart &amp; curated playlists
+                    {messages.home.browsePlaylists}
                     <ArrowRight className="size-3" aria-hidden="true" />
                   </button>
                 )}
@@ -545,7 +566,7 @@ export function SoundDirectory({
           </section>
 
           {/* Word Search & Category Filter Strip */}
-          <section aria-label="Search and filter sounds" className="flex flex-col gap-3">
+          <section aria-label={messages.home.searchAndFilterAria} className="flex flex-col gap-3">
             <div className="relative">
               <Search
                 className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
@@ -555,15 +576,15 @@ export function SoundDirectory({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder='Search by any English word or symbol (e.g. "world", "think", "sheep")…'
-                aria-label="Search sounds by English word or phonetic symbol"
+                placeholder={messages.home.searchPlaceholder}
+                aria-label={messages.home.searchAria}
                 className="h-10 w-full rounded-xl border border-border bg-card pr-9 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-ring/40"
               />
               {query ? (
                 <button
                   type="button"
                   onClick={() => setQuery("")}
-                  aria-label="Clear search"
+                  aria-label={messages.home.clearSearch}
                   className="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                 >
                   <X className="size-3.5" aria-hidden="true" />
@@ -608,11 +629,11 @@ export function SoundDirectory({
           {!hasAnyResults ? (
             <div className="rounded-2xl border border-border bg-card px-6 py-10 text-center">
               <p className="text-sm font-medium text-foreground">
-                No sounds matched {query ? `“${query.trim()}”` : "this filter"}
+                {query
+                  ? t(messages.home.noMatchQuery, { query: query.trim() })
+                  : messages.home.noMatchFilter}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Try another everyday English word (like &ldquo;bird&rdquo;, &ldquo;beach&rdquo;, or &ldquo;measure&rdquo;) or reset filters.
-              </p>
+              <p className="mt-1 text-xs text-muted-foreground">{messages.home.noMatchHint}</p>
               <Button
                 variant="outline"
                 size="sm"
@@ -622,25 +643,29 @@ export function SoundDirectory({
                 }}
                 className="mt-4"
               >
-                Reset search &amp; filters
+                {messages.home.resetSearchFilters}
               </Button>
             </div>
           ) : (
             <div className="flex flex-col gap-9">
               {filteredSections.map(({ family, symbols, masteredInFamily, practicedInFamily }, index) => {
+                const familyText = getFamilyText(messages, family.id, family.name, family.description)
                 const showPairLayout =
                   Boolean(family.pairs) && !normalizedQuery && filter !== "needs-work"
                 const countLabel =
                   practicedInFamily > 0
-                    ? `${masteredInFamily}/${family.symbols.length} mastered`
-                    : `${family.symbols.length} sounds`
+                    ? t(messages.home.masteredRatio, {
+                        mastered: masteredInFamily,
+                        total: family.symbols.length,
+                      })
+                    : t(messages.home.soundsCount, { count: family.symbols.length })
 
                 return (
                   <Section
                     key={family.id}
                     id={family.id}
-                    title={family.name}
-                    description={family.description}
+                    title={familyText.name}
+                    description={familyText.description}
                     count={countLabel}
                     dataTour={index === 0 ? "sound-families" : undefined}
                   >
@@ -655,14 +680,14 @@ export function SoundDirectory({
                               <PairCard
                                 left={{
                                   symbol: voiceless,
-                                  caption: "voiceless",
+                                  caption: messages.common.voiceless,
                                   bestScore: scoreStore[voiceless.symbol]?.bestScore,
                                   isPreviewing: speaking && previewingSymbol === voiceless.symbol,
                                   onPreview: () => handlePreviewSound(voiceless),
                                 }}
                                 right={{
                                   symbol: voiced,
-                                  caption: "voiced",
+                                  caption: messages.common.voiced,
                                   bestScore: scoreStore[voiced.symbol]?.bestScore,
                                   isPreviewing: speaking && previewingSymbol === voiced.symbol,
                                   onPreview: () => handlePreviewSound(voiced),
@@ -708,9 +733,15 @@ export function SoundDirectory({
               {filteredContrasts.length > 0 ? (
                 <Section
                   id="tricky-pairs"
-                  title="Tricky Pairs"
-                  description="Minimal pairs learners often confuse — compare both sounds side by side."
-                  count={`${filteredContrasts.length} ${filteredContrasts.length === 1 ? "pair" : "pairs"}`}
+                  title={messages.home.trickyPairsTitle}
+                  description={messages.home.trickyPairsDescription}
+                  count={t(messages.home.pairsCount, {
+                    count: filteredContrasts.length,
+                    unit:
+                      filteredContrasts.length === 1
+                        ? messages.common.pairSingular
+                        : messages.common.pairPlural,
+                  })}
                   dataTour={filteredSections.length === 0 ? "sound-families" : undefined}
                 >
                   <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -822,6 +853,7 @@ function SymbolCard({
   onPreview: () => void
   onClick: () => void
 }) {
+  const { messages, t } = useI18n()
   return (
     <div className="group relative rounded-xl border border-border bg-card transition-colors hover:border-primary/50 hover:bg-accent/60">
       <button
@@ -848,7 +880,10 @@ function SymbolCard({
         <button
           type="button"
           onClick={onPreview}
-          aria-label={`Hear /${symbol.symbol}/ as in ${symbol.keyword}`}
+          aria-label={t(messages.home.hearSymbolAria, {
+            symbol: symbol.symbol,
+            keyword: symbol.keyword,
+          })}
           aria-pressed={isPreviewing}
           className={cn(
             "absolute top-2 right-2 flex size-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -916,6 +951,7 @@ function PairButton({
   onClick: () => void
   align: "left" | "right"
 }) {
+  const { messages, t } = useI18n()
   return (
     <div className="group relative flex">
       <button
@@ -949,7 +985,10 @@ function PairButton({
         <button
           type="button"
           onClick={half.onPreview}
-          aria-label={`Hear /${half.symbol.symbol}/ as in ${half.symbol.keyword}`}
+          aria-label={t(messages.home.hearSymbolAria, {
+            symbol: half.symbol.symbol,
+            keyword: half.symbol.keyword,
+          })}
           aria-pressed={Boolean(half.isPreviewing)}
           className={cn(
             "absolute top-2 flex size-7 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

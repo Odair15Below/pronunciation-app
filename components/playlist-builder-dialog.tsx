@@ -3,6 +3,7 @@ import { Check, ListPlus, Plus, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { families } from "@/lib/pronunciation-data"
+import { getFamilyText, useI18n } from "@/lib/i18n"
 import {
   PLAYLISTS_CHANGED_EVENT,
   createCustomPlaylist,
@@ -30,6 +31,7 @@ export function PlaylistBuilderDialog({
   initialPlaylist,
   onSave,
 }: PlaylistBuilderDialogProps) {
+  const { messages, t } = useI18n()
   const titleId = useId()
   const descId = useId()
   const nameInputId = useId()
@@ -122,16 +124,16 @@ export function PlaylistBuilderDialog({
         <div className="flex items-start justify-between gap-4 border-b border-border bg-card px-5 py-4 sm:px-6">
           <div>
             <h2 id={titleId} className="text-lg font-semibold tracking-tight text-foreground">
-              {isEditing ? "Edit Playlist" : "Create Practice Playlist"}
+              {isEditing ? messages.builder.editTitle : messages.builder.createTitle}
             </h2>
             <p id={descId} className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
-              Choose the IPA sounds you want to drill together in one guided workout.
+              {messages.builder.subtitle}
             </p>
           </div>
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            aria-label="Close dialog"
+            aria-label={messages.builder.closeDialogAria}
             className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <X className="size-4" aria-hidden="true" />
@@ -145,7 +147,7 @@ export function PlaylistBuilderDialog({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor={nameInputId} className="mb-1.5 block text-xs font-medium text-foreground">
-                  Playlist name <span className="text-destructive">*</span>
+                  {messages.builder.nameLabel} <span className="text-destructive">*</span>
                 </label>
                 <input
                   ref={nameInputRef}
@@ -155,14 +157,15 @@ export function PlaylistBuilderDialog({
                   onChange={(e) => setName(e.target.value)}
                   maxLength={60}
                   required
-                  placeholder="e.g. Morning Vowel Warmup"
+                  placeholder={messages.builder.namePlaceholder}
                   className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 />
               </div>
 
               <div>
                 <label htmlFor={descriptionInputId} className="mb-1.5 block text-xs font-medium text-foreground">
-                  Short description <span className="text-muted-foreground">(optional)</span>
+                  {messages.builder.descLabel}{" "}
+                  <span className="text-muted-foreground">{messages.builder.optional}</span>
                 </label>
                 <input
                   id={descriptionInputId}
@@ -170,7 +173,7 @@ export function PlaylistBuilderDialog({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   maxLength={140}
-                  placeholder="e.g. Focus on tense vs lax vowels"
+                  placeholder={messages.builder.descPlaceholder}
                   className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 />
               </div>
@@ -181,12 +184,18 @@ export function PlaylistBuilderDialog({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-medium text-foreground" aria-live="polite">
                   {selectedSounds.length === 0 ? (
-                    <span className="text-muted-foreground">No sounds selected yet — pick at least one below</span>
+                    <span className="text-muted-foreground">{messages.builder.noneSelected}</span>
                   ) : (
                     <>
-                      {selectedSounds.length} {selectedSounds.length === 1 ? "sound" : "sounds"} selected
+                      {t(messages.builder.selectedSummary, {
+                        count: selectedSounds.length,
+                        unit:
+                          selectedSounds.length === 1
+                            ? messages.common.soundSingular
+                            : messages.common.soundPlural,
+                      })}
                       <span className="ml-1.5 font-normal text-muted-foreground">
-                        · ~{selectedSounds.length * 5} workout items
+                        · ~{selectedSounds.length * 5} {messages.common.itemPlural}
                       </span>
                     </>
                   )}
@@ -197,7 +206,7 @@ export function PlaylistBuilderDialog({
                     onClick={() => setSelectedSounds([])}
                     className="rounded px-2 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    Clear all
+                    {messages.builder.clearAll}
                   </button>
                 ) : null}
               </div>
@@ -209,7 +218,7 @@ export function PlaylistBuilderDialog({
                       key={soundKey(ref)}
                       type="button"
                       onClick={() => toggleSound(ref)}
-                      aria-label={`Remove /${ref.symbol}/`}
+                      aria-label={t(messages.builder.removeSymbolAria, { symbol: ref.symbol })}
                       className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 font-mono text-xs font-medium text-foreground transition-colors hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       /{ref.symbol}/
@@ -227,12 +236,15 @@ export function PlaylistBuilderDialog({
                   selectedSet.has(soundKey({ familyId: family.id, symbol: s.symbol })),
                 ).length
 
+                const familyText = getFamilyText(messages, family.id, family.name, family.description)
                 return (
                   <fieldset key={family.id} className="space-y-2.5">
                     <div className="flex items-baseline justify-between gap-2 border-l-2 border-primary pl-2.5">
-                      <legend className="text-sm font-semibold text-foreground">{family.name}</legend>
+                      <legend className="text-sm font-semibold text-foreground">{familyText.name}</legend>
                       <span className="text-xs text-muted-foreground">
-                        {familySelectedCount > 0 ? `${familySelectedCount} selected` : `${family.symbols.length} sounds`}
+                        {familySelectedCount > 0
+                          ? t(messages.builder.selectedCount, { count: familySelectedCount })
+                          : t(messages.builder.soundsCount, { count: family.symbols.length })}
                       </span>
                     </div>
 
@@ -290,17 +302,17 @@ export function PlaylistBuilderDialog({
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-card px-5 py-3.5 sm:px-6">
             <p className="text-xs text-muted-foreground">
               {!name.trim()
-                ? "Enter a playlist name to save."
+                ? messages.builder.enterNameHint
                 : selectedSounds.length === 0
-                  ? "Select at least one IPA sound."
-                  : "Ready to save."}
+                  ? messages.builder.selectOneHint
+                  : messages.builder.readyToSave}
             </p>
             <div className="flex items-center gap-2">
               <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
-                Cancel
+                {messages.common.cancel}
               </Button>
               <Button type="submit" disabled={!canSave}>
-                {isEditing ? "Save Changes" : "Create Playlist"}
+                {isEditing ? messages.builder.saveChanges : messages.builder.createPlaylist}
               </Button>
             </div>
           </div>
@@ -317,6 +329,7 @@ export type AddToPlaylistButtonProps = {
 }
 
 export function AddToPlaylistButton({ familyId, symbol, className }: AddToPlaylistButtonProps) {
+  const { messages, t } = useI18n()
   const [open, setOpen] = useState(false)
   const [playlists, setPlaylists] = useState<CustomPlaylist[]>(() => loadCustomPlaylists())
   const [newName, setNewName] = useState("")
@@ -434,10 +447,10 @@ export function AddToPlaylistButton({ familyId, symbol, className }: AddToPlayli
 
   const triggerLabel =
     savedCount === 0
-      ? "Add to playlist"
+      ? messages.builder.addToPlaylist
       : savedCount === 1
-        ? "In 1 playlist"
-        : `In ${savedCount} playlists`
+        ? messages.builder.inOnePlaylist
+        : t(messages.builder.inManyPlaylists, { count: savedCount })
 
   return (
     <div className={cn("relative inline-block", className)}>
@@ -463,18 +476,18 @@ export function AddToPlaylistButton({ familyId, symbol, className }: AddToPlayli
         <div
           ref={popoverRef}
           role="dialog"
-          aria-label={`Add /${symbol}/ to playlist`}
+          aria-label={t(messages.builder.addSymbolAria, { symbol })}
           style={popoverStyle}
           className="z-50 flex flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg"
         >
           <div className="flex items-center justify-between gap-2 border-b border-border px-3.5 py-2.5">
             <span className="text-xs font-semibold text-foreground">
-              Save <span className="font-mono text-primary">/{symbol}/</span> to playlist
+              {t(messages.builder.saveSymbolToPlaylist, { symbol })}
             </span>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              aria-label="Close playlist menu"
+              aria-label={messages.builder.closeMenuAria}
               className="rounded p-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="size-3.5" aria-hidden="true" />
@@ -484,7 +497,7 @@ export function AddToPlaylistButton({ familyId, symbol, className }: AddToPlayli
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
             {playlists.length === 0 ? (
               <p className="px-2 py-3 text-center text-xs text-muted-foreground">
-                No custom playlists yet. Create one below to save /{symbol}/.
+                {t(messages.builder.noCustomYet, { symbol })}
               </p>
             ) : (
               <ul className="space-y-1">
@@ -531,7 +544,7 @@ export function AddToPlaylistButton({ familyId, symbol, className }: AddToPlayli
 
           <form onSubmit={handleQuickCreate} className="border-t border-border bg-card/50 p-2.5">
             <label htmlFor={`quick-playlist-${familyId}-${symbol}`} className="sr-only">
-              New playlist name
+              {messages.builder.newPlaylistNameLabel}
             </label>
             <div className="flex items-center gap-1.5">
               <input
@@ -540,12 +553,12 @@ export function AddToPlaylistButton({ familyId, symbol, className }: AddToPlayli
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 maxLength={60}
-                placeholder="New playlist name…"
+                placeholder={messages.builder.newPlaylistNamePlaceholder}
                 className="min-w-0 flex-1 rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
               <Button type="submit" size="sm" disabled={!newName.trim()} className="shrink-0 px-2.5">
                 <Plus className="size-3.5" aria-hidden="true" />
-                Create &amp; add
+                {messages.builder.createAndAdd}
               </Button>
             </div>
           </form>

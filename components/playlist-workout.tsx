@@ -26,6 +26,8 @@ import { loadScoreStore, recordItemScore, scoreToStarsCount, type ScoreStore } f
 import { findSymbol } from "@/lib/pronunciation-data"
 import { buildPlaylistQueue, type Playlist, type WorkoutQueueItem } from "@/lib/playlists"
 import { AddToPlaylistButton } from "@/components/playlist-builder-dialog"
+import { LanguagePicker } from "@/components/language-picker"
+import { getFamilyText, getPlaylistText, useI18n } from "@/lib/i18n"
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5] as const
 const ADVANCE_MS_GREAT = 2500
@@ -56,6 +58,7 @@ export type PlaylistWorkoutProps = {
 }
 
 export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
+  const { messages, t } = useI18n()
   const [mixSounds, setMixSounds] = useState(false)
   const [itemIndex, setItemIndex] = useState(0)
   const [completed, setCompleted] = useState(false)
@@ -104,6 +107,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
     micLevel,
     micSupported,
     micError,
+    micErrorCode,
     recordingUrl,
     startRecording,
     stopRecording,
@@ -400,6 +404,9 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
     ? Math.min(100, Math.max(0, ((countdown.totalMs - countdown.remainingMs) / countdown.totalMs) * 100))
     : 0
 
+  const playlistText = getPlaylistText(messages, playlist)
+  const localizedMicError = micErrorCode ? messages.mic[micErrorCode] : micError
+
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col items-center px-4 py-6 sm:py-10">
       {/* Slim Header */}
@@ -411,10 +418,11 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
             className="inline-flex items-center gap-1.5 rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
-            Workouts
+            {messages.common.workouts}
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <LanguagePicker />
             {total > 1 ? (
               <button
                 type="button"
@@ -429,7 +437,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                 )}
               >
                 <Shuffle className="size-3.5" aria-hidden="true" />
-                Mix sounds
+                {messages.workout.mixSounds}
               </button>
             ) : null}
 
@@ -441,7 +449,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
 
         {/* Compact workout title row */}
         <div className="mt-5 flex flex-wrap items-baseline justify-between gap-2">
-          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{playlist.name}</h1>
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{playlistText.name}</h1>
           {!completed && current?.youtubeId ? (
             <a
               href={`https://www.youtube.com/watch?v=${current.youtubeId}`}
@@ -449,7 +457,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              Watch /{current.symbol}/ lesson
+              {t(messages.workout.watchSymbolLesson, { symbol: current.symbol })}
               <ExternalLink className="size-3" aria-hidden="true" />
             </a>
           ) : null}
@@ -458,7 +466,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
 
       {/* Slim Single-Row Playlist Sounds Strip */}
       {playlistSounds.length > 0 ? (
-        <section aria-label="Sounds in this workout" className="mt-4 w-full">
+        <section aria-label={messages.workout.soundsInWorkoutAria} className="mt-4 w-full">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
             {playlistSounds.map((sound) => {
               const isActive = !completed && current?.familyId === sound.familyId && current?.symbol === sound.symbol
@@ -499,19 +507,19 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
       {/* Empty Queue Fallback */}
       {total === 0 ? (
         <section className="mt-6 w-full rounded-2xl border border-border bg-card p-8 text-center">
-          <p className="text-base font-semibold text-foreground">No items in this workout</p>
+          <p className="text-base font-semibold text-foreground">{messages.workout.noItemsTitle}</p>
           <p className="mt-2 text-sm text-muted-foreground">
-            {playlist.emptyHint ?? "Add at least one sound to this playlist to begin practicing."}
+            {playlistText.emptyHint ?? messages.workout.noItemsFallback}
           </p>
           <Button type="button" size="lg" onClick={handleBack} className="mt-6 gap-2">
             <ArrowLeft className="size-4" aria-hidden="true" />
-            Back to Workouts
+            {messages.workout.backToWorkouts}
           </Button>
         </section>
       ) : completed ? (
         /* Workout Summary Card */
         <section
-          aria-label="Workout summary"
+          aria-label={messages.workout.summaryAria}
           className="mt-6 w-full rounded-2xl border border-border bg-card p-6 sm:p-8"
         >
           <div className="flex flex-col items-center text-center">
@@ -522,17 +530,27 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                 <CheckCircle2 className="size-7" aria-hidden="true" />
               )}
             </div>
-            <h2 className="mt-4 text-2xl font-bold tracking-tight text-foreground">Workout Complete!</h2>
+            <h2 className="mt-4 text-2xl font-bold tracking-tight text-foreground">
+              {messages.workout.completeTitle}
+            </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Finished {total} {total === 1 ? "item" : "items"} across {playlistSounds.length}{" "}
-              {playlistSounds.length === 1 ? "sound" : "sounds"} in{" "}
-              <span className="font-medium text-foreground">{playlist.name}</span>.
+              {t(messages.workout.completeSummary, {
+                total,
+                itemUnit:
+                  total === 1 ? messages.common.itemSingular : messages.common.itemPlural,
+                sounds: playlistSounds.length,
+                soundUnit:
+                  playlistSounds.length === 1
+                    ? messages.common.soundSingular
+                    : messages.common.soundPlural,
+                name: playlistText.name,
+              })}
             </p>
 
             {summaryStats.hasAttempts && summaryStats.overallAvg !== null && summaryStats.overallStars !== null ? (
               <div className="mt-6 flex w-full flex-col items-center rounded-xl border border-border bg-background/60 px-5 py-4">
                 <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  Session Average
+                  {messages.workout.sessionAverage}
                 </span>
                 <div className="mt-1.5 flex items-center gap-3">
                   <span className="text-3xl font-bold tracking-tight text-foreground">
@@ -540,7 +558,9 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                   </span>
                   <div
                     className="flex items-center gap-0.5"
-                    aria-label={`Rated ${summaryStats.overallStars} out of 5 stars`}
+                    aria-label={t(messages.common.ratedOutOfFive, {
+                      stars: summaryStats.overallStars,
+                    })}
                   >
                     {[1, 2, 3, 4, 5].map((n) => (
                       <Star
@@ -557,15 +577,24 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                   </div>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Recorded {summaryStats.uniqueScoredItems} of {total} items ({sessionAttempts.length}{" "}
-                  {sessionAttempts.length === 1 ? "attempt" : "attempts"})
+                  {t(messages.workout.recordedSummary, {
+                    recorded: summaryStats.uniqueScoredItems,
+                    total,
+                    attempts: sessionAttempts.length,
+                    unit:
+                      sessionAttempts.length === 1
+                        ? messages.common.attemptSingular
+                        : messages.common.attemptPlural,
+                  })}
                 </p>
               </div>
             ) : (
               <div className="mt-6 w-full rounded-xl border border-border bg-background/60 px-5 py-4 text-center">
-                <p className="text-sm font-semibold text-foreground">Listen-only workout complete</p>
+                <p className="text-sm font-semibold text-foreground">
+                  {messages.workout.listenOnlyTitle}
+                </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Great ear training! Record a few items next round to get pronunciation scores and per-sound ratings.
+                  {messages.workout.listenOnlyHint}
                 </p>
               </div>
             )}
@@ -574,11 +603,12 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
           {/* Per-sound breakdown */}
           <div className="mt-6">
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Per-Sound Breakdown
+              {messages.workout.perSoundBreakdown}
             </h3>
             <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-background/40">
               {summaryStats.perSound.map((entry) => {
                 const stars = entry.avgScore !== null ? scoreToStarsCount(entry.avgScore) : null
+                const entryFamily = getFamilyText(messages, entry.familyId, entry.familyName)
                 return (
                   <li key={entry.key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                     <div className="flex items-center gap-3">
@@ -588,14 +618,24 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                       <div>
                         <p className="text-sm font-medium text-foreground">{entry.keyword}</p>
                         <p className="text-xs text-muted-foreground">
-                          {entry.itemsCount} {entry.itemsCount === 1 ? "item" : "items"} · {entry.familyName}
+                          {t(messages.workout.itemsAndFamily, {
+                            count: entry.itemsCount,
+                            unit:
+                              entry.itemsCount === 1
+                                ? messages.common.itemSingular
+                                : messages.common.itemPlural,
+                            family: entryFamily.name,
+                          })}
                         </p>
                       </div>
                     </div>
 
                     {entry.avgScore !== null && stars !== null ? (
                       <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-0.5" aria-label={`${stars} out of 5 stars`}>
+                        <div
+                          className="flex items-center gap-0.5"
+                          aria-label={t(messages.common.ratedOutOfFive, { stars })}
+                        >
                           {[1, 2, 3, 4, 5].map((n) => (
                             <Star
                               key={n}
@@ -613,7 +653,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                       </div>
                     ) : (
                       <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs text-muted-foreground">
-                        Listened
+                        {messages.workout.listened}
                       </span>
                     )}
                   </li>
@@ -626,11 +666,11 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
           <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
             <Button type="button" variant="outline" size="lg" onClick={handleBack} className="gap-2">
               <ArrowLeft className="size-4" aria-hidden="true" />
-              Back to Workouts
+              {messages.workout.backToWorkouts}
             </Button>
             <Button type="button" size="lg" onClick={handleResetWorkout} className="gap-2 px-5">
               <RotateCcw className="size-4" aria-hidden="true" />
-              Practice Again
+              {messages.workout.practiceAgain}
             </Button>
           </div>
         </section>
@@ -646,7 +686,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
               <Loader2 className="size-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
               <div className="flex-1">
                 <div className="flex items-center justify-between">
-                  <span>Loading speech recognition model…</span>
+                  <span>{messages.common.loadingSpeechModel}</span>
                   <span className="font-mono font-medium text-foreground">{modelProgress}%</span>
                 </div>
                 <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-muted">
@@ -659,12 +699,12 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
             </div>
           ) : modelStatus === "error" ? (
             <p className="mt-4 w-full rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-center text-xs text-destructive">
-              Speech model unavailable ({modelError}). Listen-only mode is still active.
+              {t(messages.common.speechModelUnavailable, { error: modelError ?? "" })}
             </p>
           ) : null}
 
           {/* Slim Progress Bar */}
-          <section className="mt-6 w-full" aria-label="Workout progress">
+          <section className="mt-6 w-full" aria-label={messages.workout.progressAria}>
             <div className="flex items-center gap-3">
               <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
                 <div
@@ -686,14 +726,17 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
             <div className="flex flex-col items-center text-center">
               {/* Quiet item + target sound metadata */}
               <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
-                {current.item.type}
+                {current.item.type === "word" ? messages.common.word : messages.common.sentence}
                 <span className="font-normal tracking-normal">
                   {" "}
                   · <span className="font-mono font-semibold text-foreground">/{current.symbol}/</span> (
                   {current.keyword})
                 </span>
                 {savedItemScore ? (
-                  <span className="font-normal tracking-normal"> · Best {savedItemScore.bestScore}%</span>
+                  <span className="font-normal tracking-normal">
+                    {" "}
+                    · {t(messages.common.best, { score: savedItemScore.bestScore })}
+                  </span>
                 ) : null}
               </p>
 
@@ -716,7 +759,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                     type="button"
                     onClick={handlePlay}
                     disabled={!supported}
-                    aria-label={speaking ? "Stop audio" : "Play audio"}
+                    aria-label={speaking ? messages.common.stopAudioAria : messages.common.playAudioAria}
                     className={cn(
                       "flex size-16 items-center justify-center rounded-full text-primary-foreground transition-transform",
                       "bg-primary hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50",
@@ -729,7 +772,9 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                       <Play className="ml-0.5 size-7" aria-hidden="true" />
                     )}
                   </button>
-                  <span className="text-xs text-muted-foreground">{speaking ? "Stop" : "Listen"}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {speaking ? messages.common.stop : messages.common.listen}
+                  </span>
                 </div>
 
                 <div className="flex flex-col items-center gap-2">
@@ -754,10 +799,10 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                       aria-pressed={recording}
                       aria-label={
                         evaluating
-                          ? "Evaluating pronunciation"
+                          ? messages.common.evaluatingAria
                           : recording
-                            ? "Stop recording"
-                            : "Record your pronunciation"
+                            ? messages.common.stopRecordingAria
+                            : messages.common.recordPronunciationAria
                       }
                       className={cn(
                         "relative flex size-16 items-center justify-center rounded-full border transition-all",
@@ -783,15 +828,21 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                       recording ? "font-medium text-destructive" : "text-muted-foreground",
                     )}
                   >
-                    {evaluating ? "Scoring…" : recording ? "Tap to stop" : "Speak"}
+                    {evaluating
+                      ? messages.common.scoring
+                      : recording
+                        ? messages.common.tapToStop
+                        : messages.common.speak}
                   </span>
                 </div>
               </div>
 
-              {micError ? <p className="mt-4 text-xs text-destructive">{micError}</p> : null}
+              {localizedMicError ? (
+                <p className="mt-4 text-xs text-destructive">{localizedMicError}</p>
+              ) : null}
               {!supported ? (
                 <p className="mt-4 text-xs text-muted-foreground">
-                  Audio isn&apos;t supported in this browser. Try Chrome, Edge, or Safari.
+                  {messages.common.browserAudioUnsupported}
                 </p>
               ) : null}
 
@@ -799,7 +850,10 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
               {evaluation ? (
                 <div className="mt-7 w-full rounded-xl border border-border bg-background/60 p-4 text-left">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1" aria-label={`Rated ${evaluation.stars} out of 5 stars`}>
+                    <div
+                      className="flex items-center gap-1"
+                      aria-label={t(messages.common.ratedOutOfFive, { stars: evaluation.stars })}
+                    >
                       {[1, 2, 3, 4, 5].map((n) => (
                         <Star
                           key={n}
@@ -825,10 +879,10 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                         )}
                       >
                         {evaluation.verdict === "great"
-                          ? "Great"
+                          ? messages.common.great
                           : evaluation.verdict === "close"
-                            ? "Close"
-                            : "Try again"}
+                            ? messages.common.closeScore
+                            : messages.common.tryAgain}
                       </span>
 
                       {recordingUrl ? (
@@ -838,7 +892,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                           className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <Volume2 className="size-3" aria-hidden="true" />
-                          {playingUserAudio ? "Stop" : "My audio"}
+                          {playingUserAudio ? messages.common.stop : messages.common.myAudio}
                         </button>
                       ) : null}
                     </div>
@@ -846,18 +900,28 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
 
                   {evaluation.transcript ? (
                     <p className="mt-2 text-xs text-muted-foreground">
-                      Heard: <span className="font-medium text-foreground">“{evaluation.transcript}”</span>
+                      {messages.common.heard}{" "}
+                      <span className="font-medium text-foreground">“{evaluation.transcript}”</span>
                     </p>
                   ) : null}
-                  <p className="mt-1 text-sm text-foreground">{evaluation.feedback}</p>
+                  <p className="mt-1 text-sm text-foreground">
+                    {t(messages.score[evaluation.feedbackKey], evaluation.feedbackParams)}
+                  </p>
 
                   {evaluation.verdict !== "great" && attempts < MAX_RETRY_ATTEMPTS ? (
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
                       <span className="text-xs text-muted-foreground">
-                        Attempt {attempts} of {MAX_RETRY_ATTEMPTS}
+                        {t(messages.gym.attemptStatus, { attempt: attempts, max: MAX_RETRY_ATTEMPTS })}
+                        {" · "}
                         {isRetryCountdown
-                          ? ` · Replaying & recording in ${countdownSeconds}s`
-                          : ` · ${MAX_RETRY_ATTEMPTS - attempts} ${MAX_RETRY_ATTEMPTS - attempts === 1 ? "try" : "tries"} left`}
+                          ? t(messages.gym.replayingIn, { seconds: countdownSeconds })
+                          : t(messages.gym.triesLeft, {
+                              left: MAX_RETRY_ATTEMPTS - attempts,
+                              unit:
+                                MAX_RETRY_ATTEMPTS - attempts === 1
+                                  ? messages.common.trySingular
+                                  : messages.common.tryPlural,
+                            })}
                       </span>
                       <div className="flex items-center gap-1.5">
                         {isRetryCountdown ? (
@@ -866,7 +930,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                             onClick={cancelCountdown}
                             className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                           >
-                            Pause
+                            {messages.common.pause}
                           </button>
                         ) : null}
                         <button
@@ -882,7 +946,9 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                             />
                           ) : null}
                           <span className="relative z-10">
-                            {isRetryCountdown ? `Retry in ${countdownSeconds}s` : "Retry now"}
+                            {isRetryCountdown
+                              ? t(messages.gym.retryIn, { seconds: countdownSeconds })
+                              : messages.common.retryNow}
                           </span>
                         </button>
                       </div>
@@ -902,7 +968,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                 className="gap-1.5 text-muted-foreground hover:text-foreground"
               >
                 <RotateCcw className="size-3.5" aria-hidden="true" />
-                Reset
+                {messages.common.reset}
               </Button>
 
               <div className="flex items-center gap-2">
@@ -915,7 +981,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                     className="gap-1 text-muted-foreground hover:text-foreground"
                   >
                     <X className="size-3.5" aria-hidden="true" />
-                    Stay
+                    {messages.common.stay}
                   </Button>
                 ) : null}
 
@@ -934,10 +1000,13 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                   ) : null}
                   <span className="relative z-10 inline-flex items-center gap-2">
                     {isNextCountdown
-                      ? `${isLastItem ? "Finish" : "Next"} in ${countdownSeconds}s`
+                      ? t(
+                          isLastItem ? messages.workout.finishIn : messages.workout.nextIn,
+                          { seconds: countdownSeconds },
+                        )
                       : isLastItem
-                        ? "Finish"
-                        : "Next"}
+                        ? messages.common.finish
+                        : messages.common.next}
                     {isLastItem ? (
                       <CheckCircle2 className="size-4" aria-hidden="true" />
                     ) : (
@@ -954,7 +1023,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
             <div
               className="inline-flex items-center rounded-lg border border-border bg-card/60 p-0.5"
               role="group"
-              aria-label="Playback speed"
+              aria-label={messages.common.playbackSpeed}
             >
               {SPEEDS.map((s) => {
                 const active = s === speed
@@ -985,7 +1054,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                   onChange={(e) => setAutoPlay(e.target.checked)}
                   className="size-3.5 accent-primary"
                 />
-                Auto play
+                {messages.common.autoPlay}
               </label>
               <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
                 <input
@@ -995,7 +1064,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                   disabled={!micSupported}
                   className="size-3.5 accent-primary"
                 />
-                Auto record
+                {messages.common.autoRecord}
               </label>
               <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
                 <input
@@ -1004,7 +1073,7 @@ export function PlaylistWorkout({ playlist, onBack }: PlaylistWorkoutProps) {
                   onChange={(e) => setAutoAdvance(e.target.checked)}
                   className="size-3.5 accent-primary"
                 />
-                Auto next
+                {messages.common.autoNext}
               </label>
             </div>
           </div>

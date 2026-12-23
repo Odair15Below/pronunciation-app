@@ -1,4 +1,5 @@
 import phonemeDictRaw from "./phoneme-dict.json"
+import type { ScoreFeedbackKey } from "@/lib/i18n/types"
 
 const phonemeDict = phonemeDictRaw as Record<string, string>
 
@@ -9,6 +10,8 @@ export type EvaluationResult = {
   target: string
   verdict: "great" | "close" | "retry"
   feedback: string
+  feedbackKey: ScoreFeedbackKey
+  feedbackParams: Record<string, string | number>
 }
 
 const IPA_TO_ARPABET: Record<string, string[]> = {
@@ -168,6 +171,8 @@ export function evaluatePronunciation(
       target,
       verdict: "retry",
       feedback: "No speech detected. Try speaking a bit louder or closer to the mic.",
+      feedbackKey: "noSpeech",
+      feedbackParams: {},
     }
   }
 
@@ -179,6 +184,8 @@ export function evaluatePronunciation(
       target,
       verdict: "great",
       feedback: `Spot on! Clear /${symbol}/ pronunciation.`,
+      feedbackKey: "spotOn",
+      feedbackParams: { symbol },
     }
   }
 
@@ -213,12 +220,20 @@ export function evaluatePronunciation(
     const score = Math.max(5, Math.min(99, Math.round(raw)))
 
     let feedback: string
+    let feedbackKey: ScoreFeedbackKey
+    let feedbackParams: Record<string, string | number>
     if (score >= 75) {
       feedback = `Close! Heard "${bestHeard}" — very similar to "${targetWord}".`
+      feedbackKey = "closeWord"
+      feedbackParams = { heard: bestHeard, target: targetWord }
     } else if (targetHasPhoneme && !heardHasPhoneme) {
       feedback = `Heard "${bestHeard}" instead of "${targetWord}" — focus on the /${symbol}/ sound.`
+      feedbackKey = "missingPhoneme"
+      feedbackParams = { heard: bestHeard, target: targetWord, symbol }
     } else {
       feedback = `Heard "${bestHeard}" instead of "${targetWord}". Listen again and retry.`
+      feedbackKey = "wrongWord"
+      feedbackParams = { heard: bestHeard, target: targetWord }
     }
 
     return {
@@ -228,6 +243,8 @@ export function evaluatePronunciation(
       target,
       verdict: scoreToVerdict(score),
       feedback,
+      feedbackKey,
+      feedbackParams,
     }
   }
 
@@ -241,6 +258,11 @@ export function evaluatePronunciation(
   const score = Math.max(5, Math.min(99, Math.round(raw)))
 
   const matchedCount = targetWords.filter((w) => heardWords.includes(w)).length
+  const feedbackKey: ScoreFeedbackKey = score >= 75 ? "sentenceGreat" : "sentenceRetry"
+  const feedbackParams: Record<string, string | number> =
+    score >= 75
+      ? { matched: matchedCount, total: targetWords.length }
+      : { matched: matchedCount, total: targetWords.length, symbol }
   const feedback =
     score >= 75
       ? `Great fluency! Matched ${matchedCount} of ${targetWords.length} words.`
@@ -253,5 +275,7 @@ export function evaluatePronunciation(
     target,
     verdict: scoreToVerdict(score),
     feedback: feedback.trim(),
+    feedbackKey,
+    feedbackParams,
   }
 }

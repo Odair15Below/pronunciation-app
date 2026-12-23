@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Check, Loader2, RotateCcw, X } from "lucide-react"
 import { retryWhisperModel, useWhisperModelStatus } from "@/lib/use-speech-recognition"
+import { useI18n } from "@/lib/i18n"
 
 export type WhisperPreloadBarProps = {
   /** Whether to show the small floating status pill below the top hairline bar. */
@@ -8,6 +9,7 @@ export type WhisperPreloadBarProps = {
 }
 
 export function WhisperPreloadBar({ showLabel = true }: WhisperPreloadBarProps) {
+  const { messages } = useI18n()
   const { status, progress } = useWhisperModelStatus()
   const sawLoadingRef = useRef(status === "loading")
   const [showReadyFlash, setShowReadyFlash] = useState(false)
@@ -70,29 +72,29 @@ export function WhisperPreloadBar({ showLabel = true }: WhisperPreloadBarProps) 
           {status === "loading" ? (
             <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card/90 px-3 py-1 text-[0.7rem] text-muted-foreground shadow-xs backdrop-blur-xs animate-in fade-in slide-in-from-top-1 duration-200">
               <Loader2 className="size-3 shrink-0 animate-spin text-primary" aria-hidden="true" />
-              <span>Preparing speech AI…</span>
+              <span>{messages.whisper.preparing}</span>
               <span className="font-mono font-medium text-foreground">{progress}%</span>
             </div>
           ) : showReadyFlash ? (
             <div className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card/90 px-3 py-1 text-[0.7rem] text-foreground shadow-xs backdrop-blur-xs animate-in fade-in duration-150">
               <Check className="size-3 shrink-0 text-emerald-500" aria-hidden="true" />
-              <span>Speech AI ready</span>
+              <span>{messages.whisper.ready}</span>
             </div>
           ) : status === "error" ? (
             <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-destructive/30 bg-card/95 px-3 py-1 text-[0.7rem] text-muted-foreground shadow-xs backdrop-blur-xs">
-              <span>Speech AI offline · Listen-only mode</span>
+              <span>{messages.whisper.offline}</span>
               <button
                 type="button"
                 onClick={() => retryWhisperModel()}
                 className="inline-flex items-center gap-1 font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <RotateCcw className="size-2.5" aria-hidden="true" />
-                Retry
+                {messages.whisper.retry}
               </button>
               <button
                 type="button"
                 onClick={() => setDismissedError(true)}
-                aria-label="Dismiss speech AI status"
+                aria-label={messages.whisper.dismissAria}
                 className="rounded-full p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="size-3" aria-hidden="true" />

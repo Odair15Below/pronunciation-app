@@ -229,6 +229,8 @@ type StartOptions = {
   onTranscript: (text: string) => void
 }
 
+export type MicErrorCode = "notSupported" | "denied" | "generic"
+
 export function useSpeechRecognition() {
   const { status: modelStatus, progress: modelProgress, error: modelError } = useWhisperModelStatus()
 
@@ -236,6 +238,7 @@ export function useSpeechRecognition() {
   const [evaluating, setEvaluating] = useState(false)
   const [micLevel, setMicLevel] = useState(0)
   const [micError, setMicError] = useState<string | null>(null)
+  const [micErrorCode, setMicErrorCode] = useState<MicErrorCode | null>(null)
   const [recordingUrl, setRecordingUrl] = useState<string | null>(null)
 
   const micSupported =
@@ -341,6 +344,7 @@ export function useSpeechRecognition() {
         onError: (message) => {
           if (!mountedRef.current) return
           setEvaluating(false)
+          setMicErrorCode(null)
           setMicError(message)
         },
       })
@@ -352,11 +356,13 @@ export function useSpeechRecognition() {
   const startRecording = useCallback(
     async ({ maxDurationMs = 7000, onTranscript }: StartOptions) => {
       if (!micSupported) {
+        setMicErrorCode("notSupported")
         setMicError("Microphone recording is not supported in this browser.")
         return
       }
       if (isRecordingRef.current) return
 
+      setMicErrorCode(null)
       setMicError(null)
       onTranscriptRef.current = onTranscript
       chunksRef.current = []
@@ -418,8 +424,10 @@ export function useSpeechRecognition() {
         }, maxDurationMs)
       } catch (err) {
         cleanupAudioGraph()
+        const denied = err instanceof Error && err.name === "NotAllowedError"
+        setMicErrorCode(denied ? "denied" : "generic")
         setMicError(
-          err instanceof Error && err.name === "NotAllowedError"
+          denied
             ? "Microphone access was denied. Enable mic permissions to rate your pronunciation."
             : "Could not access microphone.",
         )
@@ -437,6 +445,7 @@ export function useSpeechRecognition() {
     micLevel,
     micSupported,
     micError,
+    micErrorCode,
     recordingUrl,
     startRecording,
     stopRecording,
