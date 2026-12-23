@@ -1,0 +1,11 @@
+{
+  "name": "Pronunciapp",
+  "install": "pnpm install --frozen-lockfile",
+  "terminals": [
+    {
+      "name": "dev",
+      "command": "pnpm dev --host"
+    }
+  ],
+  "ports": [5173]
+}
